@@ -92,7 +92,7 @@ public enum InventoryParser {
         }
         col.machine = machine
 
-        enum TableKind { case none, apps, browser }
+        enum TableKind { case none, apps, browser, mail }
         var h2 = "", h3: String?
         var inFence = false, fenceLang = ""
         var inTable = false, tableKind = TableKind.none
@@ -119,6 +119,7 @@ public enum InventoryParser {
                     inTable = true
                     if cells == ["App", "Version", "Source", "Folder"] { tableKind = .apps }
                     else if cells == ["Browser", "Profile", "Extension", "Version"] { tableKind = .browser }
+                    else if cells == mailTableHeader { tableKind = .mail }
                     else { tableKind = .none }
                     continue
                 }
@@ -126,6 +127,7 @@ public enum InventoryParser {
                 switch tableKind {
                 case .apps where cells.count >= 3: handleAppRow(cells, into: &col)
                 case .browser where cells.count >= 3: handleBrowserRow(cells, into: &col)
+                case .mail where cells.count >= 7: handleMailRow(cells, into: &col)
                 default: break
                 }
                 continue
@@ -158,7 +160,8 @@ public enum InventoryParser {
 
         /// `replace`: a later duplicate overrides version/detail of the earlier one (default: fill blanks only).
         mutating func add(kind: ItemKind, name: String, identifier: String, host: String? = nil,
-                          hint: String? = nil, version: String? = nil, detail: String? = nil, replace: Bool = false) {
+                          hint: String? = nil, version: String? = nil, detail: String? = nil, replace: Bool = false,
+                          mail: MailAccount? = nil) {
             let identifier = identifier.trimmingCharacters(in: .whitespaces)
             guard !identifier.isEmpty else { return }
             let key = InventoryItem.makeKey(kind: kind, identifier: identifier, host: host)
@@ -173,6 +176,7 @@ public enum InventoryParser {
                     if s.detail == nil { s.detail = detail }
                 }
                 it.sightings[0] = s
+                if it.mail == nil { it.mail = mail }
                 if it.hint == nil || (kind == .masApp && !isNumeric(it.hint) && isNumeric(hint)) {
                     it.hint = hint ?? it.hint
                 }
@@ -180,7 +184,8 @@ public enum InventoryParser {
             } else {
                 index[key] = items.count
                 items.append(InventoryItem(key: key, kind: kind, name: name, identifier: identifier, host: host, hint: hint,
-                                           sightings: [Sighting(machine: machine, version: version, detail: detail)]))
+                                           sightings: [Sighting(machine: machine, version: version, detail: detail)],
+                                           mail: mail))
             }
         }
     }
@@ -242,6 +247,22 @@ public enum InventoryParser {
         let version = cells.count > 3 && !cells[3].isEmpty ? cells[3] : nil
         col.add(kind: .browserExtension, name: ext, identifier: ext, host: browser,
                 version: version, detail: profile.isEmpty ? nil : profile)
+    }
+
+    /// Columns of the "Email accounts" table written by mac-inventory.command.
+    public static let mailTableHeader = ["App", "Account", "Name", "Address", "Type", "Incoming", "Outgoing"]
+
+    private static func handleMailRow(_ cells: [String], into col: inout Collector) {
+        func cell(_ i: Int) -> String? {
+            let c = cells[i]
+            return c.isEmpty || c == "—" ? nil : c
+        }
+        guard let app = cell(0) else { return }
+        let account = MailAccount(app: app, type: MailAccountType(label: cells[4]), label: cell(1), fullName: cell(2),
+                                  email: cell(3), incoming: MailServer(cell: cells[5]), outgoing: MailServer(cell: cells[6]))
+        guard let id = account.email ?? account.label else { return }
+        col.add(kind: .mailAccount, name: account.displayName, identifier: id, host: app, detail: account.type.label,
+                mail: account)
     }
 
     // MARK: Code blocks

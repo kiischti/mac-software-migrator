@@ -2,13 +2,14 @@ import Foundation
 
 public enum ItemKind: String, Codable, CaseIterable, Hashable {
     case app, brewFormula, brewCask, brewTap, macPort, masApp,
-         pip, pipx, npm, cargo, gem, editorExtension, browserExtension, reference
+         pip, pipx, npm, cargo, gem, editorExtension, browserExtension, reference, mailAccount
 }
 
 public enum Category: String, CaseIterable, Identifiable {   // sidebar groups
     case apps = "Applications", homebrew = "Homebrew", macports = "MacPorts",
          appStore = "App Store", languages = "Language packages",
-         editors = "Editor extensions", browsers = "Browser extensions", reference = "Reference only"
+         editors = "Editor extensions", browsers = "Browser extensions", email = "Email accounts",
+         reference = "Reference only"
     public var id: String { rawValue }
 }
 
@@ -33,9 +34,11 @@ public struct InventoryItem: Identifiable, Codable, Hashable {
     public var host: String?
     public var hint: String?
     public var sightings: [Sighting]
+    /// Server settings, for email accounts only.
+    public var mail: MailAccount?
 
     public init(key: String? = nil, kind: ItemKind, name: String, identifier: String,
-                host: String? = nil, hint: String? = nil, sightings: [Sighting] = []) {
+                host: String? = nil, hint: String? = nil, sightings: [Sighting] = [], mail: MailAccount? = nil) {
         self.key = key ?? InventoryItem.makeKey(kind: kind, identifier: identifier, host: host)
         self.kind = kind
         self.name = name
@@ -43,6 +46,7 @@ public struct InventoryItem: Identifiable, Codable, Hashable {
         self.host = host
         self.hint = hint
         self.sightings = sightings
+        self.mail = mail
     }
 
     public var category: Category {
@@ -55,14 +59,15 @@ public struct InventoryItem: Identifiable, Codable, Hashable {
         case .editorExtension: return .editors
         case .browserExtension: return .browsers
         case .reference: return .reference
+        case .mailAccount: return .email
         }
     }
 
-    /// "<kind>:<identifier lowercased>", plus ":<host>" for editor/browser extensions and reference items.
+    /// "<kind>:<identifier lowercased>", plus ":<host>" for extensions, reference items and mail accounts (host = mail app).
     public static func makeKey(kind: ItemKind, identifier: String, host: String?) -> String {
         var key = "\(kind.rawValue):\(identifier.lowercased())"
         switch kind {
-        case .editorExtension, .browserExtension, .reference:
+        case .editorExtension, .browserExtension, .reference, .mailAccount:
             if let host = host, !host.isEmpty { key += ":\(host)" }
         default: break
         }

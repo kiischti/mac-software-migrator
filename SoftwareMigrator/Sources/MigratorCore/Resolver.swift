@@ -123,6 +123,10 @@ public enum Resolver {
 
         case .reference:
             r.methods = [.none(reason: "Reference only")]
+
+        case .mailAccount:
+            // Set up from the Email accounts view (setup profile or Internet Accounts), not by the installer.
+            r.methods = [.none(reason: "Email account")]
         }
 
         r.selectedMethod = 0

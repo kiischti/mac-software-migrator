@@ -39,6 +39,7 @@ public enum Merger {
     }
 
     private static func absorb(_ other: InventoryItem, into item: inout InventoryItem) {
+        if item.mail == nil { item.mail = other.mail }
         if item.hint == nil {
             item.hint = other.hint
         } else if item.kind == .masApp || other.kind == .masApp,

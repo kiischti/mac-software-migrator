@@ -17,6 +17,8 @@ struct ContentView: View {
                 HomebrewBanner()
                 if model.inventories.isEmpty {
                     EmptyStateView()
+                } else if model.sidebarSelection == .category(.email) {
+                    MailAccountsView()
                 } else {
                     ItemsWithInspector()
                     Divider()

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-05
+
+- **Email accounts.** The scanner now lists mail accounts from Apple Mail, Thunderbird, Vivaldi Mail and (best effort) Outlook: account name, address, type and server settings, never passwords. Apple Mail accounts need Full Disk Access for Terminal; without it the report explains how to turn it on.
+- New **Email accounts** section in the app. IMAP and POP accounts go into a setup profile (**Create Setup Profile…**); when you install it, macOS asks for each password and the accounts appear in Mail. Google, iCloud, Microsoft and Exchange accounts get a button for Internet Accounts; accounts from other apps can be opened there or have their settings copied.
+- Saved lists (JSON) keep the email account settings.
+
 ## 1.2.0 — 2026-12-05
 
 - Update checker: Software Migrator checks GitHub once a day for a new version and shows a banner. **Software Migrator ▸ Check for Updates…** checks right away. A new version downloads, is verified, and replaces the app with one click (the old version goes to the Trash). Turn the automatic check off in Settings.

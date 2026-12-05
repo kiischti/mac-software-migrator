@@ -78,6 +78,8 @@ final class AppModel: ObservableObject {
     @Published var searchText = ""
     @Published var sortOrder = [KeyPathComparator(\ResolvedItem.item.name)]
     @Published var showInspector = false
+    /// Email accounts (item keys) that go into the setup profile.
+    @Published var mailInProfile = Set<String>()
 
     // Transient UI state
     @Published var loadingText: String?
@@ -129,6 +131,11 @@ final class AppModel: ObservableObject {
             } else { i += 1 }
         }
         if !urls.isEmpty { addInventories(urls) }
+        // Testing aid: `--show email` opens on one category (matched by name, e.g. "email", "apps").
+        if let i = args.firstIndex(of: "--show"), i + 1 < args.count {
+            let want = args[i + 1].lowercased()
+            if let c = Category.allCases.first(where: { $0.rawValue.lowercased().contains(want) }) { sidebarSelection = .category(c) }
+        }
     }
 
     private func preferencesChanged() {
@@ -170,11 +177,11 @@ final class AppModel: ObservableObject {
     func items(in selection: SidebarSelection) -> [ResolvedItem] {
         switch selection {
         case .all:
-            return showReference ? resolved : resolved.filter { $0.item.category != .reference }
+            return resolved.filter { $0.item.category != .email && (showReference || $0.item.category != .reference) }
         case .category(let c):
             return resolved.filter { $0.item.category == c }
         case .machine(let m):
-            return resolved.filter { $0.item.sightings.contains { $0.machine == m } }
+            return resolved.filter { $0.item.category != .email && $0.item.sightings.contains { $0.machine == m } }
         }
     }
 
@@ -446,10 +453,13 @@ final class AppModel: ObservableObject {
         let autoTick = Pref.autoTick
         let keys = Set(res.map(\.id))
         ticked.formIntersection(keys)
+        mailInProfile.formIntersection(keys)
         seenKeys.formIntersection(keys)
         selection.formIntersection(keys)
         for r in res where !seenKeys.contains(r.id) {
             seenKeys.insert(r.id)
+            // Apple Mail accounts go into the setup profile by default; accounts from other apps are opt-in.
+            if let m = r.item.mail, m.fitsInProfile, m.app == "Apple Mail" { mailInProfile.insert(r.id) }
             if Resolver.defaultSelected(r) { ticked.insert(r.id) }
             else if autoTick, r.item.category == .languages || r.item.category == .editors, isInstallable(r) {
                 ticked.insert(r.id)
@@ -713,6 +723,94 @@ final class AppModel: ObservableObject {
         showInspector = true
     }
 
+    // MARK: Email accounts
+
+    enum MailSetupWay: Equatable {
+        case profile, notIncluded, internetAccounts, app(String), byHand(String)
+    }
+
+    var mailAccounts: [ResolvedItem] { resolved.filter { $0.item.kind == .mailAccount && $0.item.mail != nil } }
+
+    var mailProfileAccounts: [MailAccount] {
+        mailAccounts.filter { mailInProfile.contains($0.id) }.compactMap(\.item.mail).filter(\.fitsInProfile)
+    }
+
+    func mailProfileBinding(_ key: String) -> Binding<Bool> {
+        Binding(get: { self.mailInProfile.contains(key) },
+                set: { self.setMailInProfile([key], $0) })
+    }
+
+    func setMailInProfile(_ keys: Set<String>, _ on: Bool) {
+        if on { mailInProfile.formUnion(keys) } else { mailInProfile.subtract(keys) }
+    }
+
+    func setupWay(for r: ResolvedItem) -> MailSetupWay {
+        guard let m = r.item.mail else { return .byHand("no settings") }
+        if m.fitsInProfile {
+            if mailInProfile.contains(r.id) { return .profile }
+            return m.app == "Apple Mail" ? .notIncluded : .app(m.app)
+        }
+        switch m.type {
+        case .google, .icloud, .microsoft, .yahoo, .aol, .exchange:
+            return m.app == "Apple Mail" ? .internetAccounts : .app(m.app)
+        default:
+            return .byHand(m.profileProblem ?? "settings incomplete")
+        }
+    }
+
+    func openInternetAccounts() {
+        let urls = ["x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension",
+                    "x-apple.systempreferences:com.apple.preferences.internetaccounts"]
+        for s in urls { if let u = URL(string: s), NSWorkspace.shared.open(u) { return } }
+    }
+
+    static let mailAppBundleIDs = ["Apple Mail": "com.apple.mail", "Thunderbird": "org.mozilla.thunderbird",
+                                   "Vivaldi": "com.vivaldi.Vivaldi", "Outlook": "com.microsoft.Outlook"]
+
+    func openMailApp(_ name: String) {
+        guard let id = Self.mailAppBundleIDs[name],
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else {
+            errorMessage = "\(name) isn't installed on this Mac yet. Install it first (it is in the list of apps), then add the account there."
+            return
+        }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Saves a .mobileconfig with the ticked IMAP/POP accounts, then offers to install it.
+    func createMailProfile() {
+        let accounts = mailProfileAccounts
+        guard !accounts.isEmpty else { return }
+        let machines = Set(mailAccounts.filter { mailInProfile.contains($0.id) }.flatMap { $0.item.sightings.map(\.machine) })
+        let title = machines.isEmpty ? "Email accounts" : "Email accounts from \(machines.sorted().joined(separator: ", "))"
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Email accounts.mobileconfig"
+        panel.allowedContentTypes = [UTType(filenameExtension: "mobileconfig") ?? .xml]
+        panel.message = "The profile holds server settings only, no passwords."
+        guard panel.runModal() == .OK, let dest = panel.url else { return }
+        do {
+            try MailProfile.make(accounts, title: title).write(to: dest, options: .atomic)
+        } catch {
+            errorMessage = "Could not save the setup profile: \(error.localizedDescription)"
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Install the setup profile now?"
+        alert.informativeText = "System Settings opens the profile under Device Management (or Profiles). Double-click it, click Install, and enter each account's password when asked. The accounts then appear in Mail."
+        alert.addButton(withTitle: "Install Now")
+        alert.addButton(withTitle: "Later")
+        guard alert.runModal() == .alertFirstButtonReturn else {
+            NSWorkspace.shared.activateFileViewerSelecting([dest])
+            return
+        }
+        NSWorkspace.shared.open(dest)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            for s in ["x-apple.systempreferences:com.apple.Profiles-Settings.extension",
+                      "x-apple.systempreferences:com.apple.preferences.configurationprofiles"] {
+                if let u = URL(string: s), NSWorkspace.shared.open(u) { return }
+            }
+        }
+    }
+
     // MARK: Homebrew
 
     func installHomebrewInTerminal() {
@@ -804,6 +902,7 @@ extension Category {
         case .languages: return "chevron.left.forwardslash.chevron.right"
         case .editors: return "curlybraces"
         case .browsers: return "globe"
+        case .email: return "envelope"
         case .reference: return "list.bullet.rectangle"
         }
     }

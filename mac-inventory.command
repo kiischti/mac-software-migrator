@@ -182,6 +182,282 @@ function run(argv) {
 }
 JS
 
+# Mail accounts: Apple Mail, Thunderbird, Vivaldi and Outlook. Never reads passwords.
+cat >"$TMP/mail.js" <<'JS'
+ObjC.import('Foundation');
+var fm = $.NSFileManager.defaultManager;
+function ls(p) {
+  try { var a = ObjC.deepUnwrap(fm.contentsOfDirectoryAtPathError(p, null)); return a || []; }
+  catch (e) { return []; }
+}
+function readText(p) {
+  var s = $.NSString.stringWithContentsOfFileEncodingError(p, $.NSUTF8StringEncoding, null);
+  return (!s || s.isNil()) ? null : s.js;
+}
+function readJSON(p) {
+  var s = readText(p);
+  if (!s) return null;
+  try { return JSON.parse(s.replace(/^﻿/, '')); } catch (e) { return null; }
+}
+function clean(v) {
+  if (v === undefined || v === null) return '';
+  return String(v).replace(/[\t\r\n|]+/g, ' ').trim();
+}
+function num(v) { var n = parseInt(v, 10); return isNaN(n) ? null : n; }
+// Server cell: "host:port · SSL · user" (see MailServer.cellText in the app).
+function server(host, port, sec, user) {
+  host = clean(host);
+  if (!host) return '—';
+  var parts = [port ? host + ':' + port : host];
+  if (sec === 'ssl') parts.push('SSL');
+  else if (sec === 'starttls') parts.push('STARTTLS');
+  else if (sec === 'none') parts.push('no encryption');
+  if (clean(user)) parts.push(clean(user));
+  return parts.join(' · ');
+}
+function provider(host) {
+  var h = (host || '').toLowerCase();
+  if (/(gmail|googlemail|google)\.com$/.test(h)) return 'Google';
+  if (/(mail\.me|icloud)\.com$/.test(h)) return 'iCloud';
+  if (/(office365|outlook|hotmail|live)\.com$/.test(h)) return 'Microsoft';
+  if (/yahoo\.com$/.test(h)) return 'Yahoo';
+  if (/aol\.com$/.test(h)) return 'AOL';
+  return null;
+}
+function isSecret(key) { return /pass|token|secret|credential|oauth|cookie/i.test(key); }
+function row(out, app, label, name, email, type, inc, outg) {
+  out.push([app, clean(label) || '—', clean(name) || '—', clean(email) || '—', type, inc || '—', outg || '—'].join('\t'));
+}
+
+// ---- Thunderbird: prefs.js in each profile -----------------------------------
+function thunderbird(root, out, notes) {
+  ls(root).forEach(function (p) {
+    var text = readText(root + '/' + p + '/prefs.js');
+    if (!text) return;
+    var pr = {}, re = /user_pref\("([^"]+)",\s*(.+?)\);\s*$/gm, m;
+    while ((m = re.exec(text))) {
+      if (isSecret(m[1])) continue;
+      try { pr[m[1]] = JSON.parse(m[2]); } catch (e) { pr[m[1]] = m[2]; }
+    }
+    function g(k) { return pr[k]; }
+    function smtp(key) {
+      if (!key) return null;
+      var pre = ['mail.smtpserver.' + key + '.', 'mail.outgoingserver.' + key + '.'];
+      for (var i = 0; i < pre.length; i++) {
+        var h = g(pre[i] + 'hostname');
+        if (!h) continue;
+        var s = num(g(pre[i] + 'try_ssl')) || num(g(pre[i] + 'socketType')) || 0;
+        var sec = s === 3 ? 'ssl' : (s === 2 || s === 1) ? 'starttls' : 'none';
+        return server(h, num(g(pre[i] + 'port')) || (sec === 'ssl' ? 465 : 587), sec, g(pre[i] + 'username'));
+      }
+      return null;
+    }
+    var accounts = String(g('mail.accountmanager.accounts') || '').split(',');
+    accounts.forEach(function (acc) {
+      acc = acc.trim();
+      if (!acc) return;
+      var srv = g('mail.account.' + acc + '.server');
+      if (!srv) return;
+      var sp = 'mail.server.' + srv + '.';
+      var type = String(g(sp + 'type') || '');
+      if (type !== 'imap' && type !== 'pop3') return;
+      var host = g(sp + 'hostname') || g(sp + 'realhostname');
+      var st = num(g(sp + 'socketType')) || 0;
+      var sec = st === 3 ? 'ssl' : (st === 2 || st === 1) ? 'starttls' : 'none';
+      var pop = type === 'pop3';
+      var port = num(g(sp + 'port')) || (pop ? (sec === 'ssl' ? 995 : 110) : (sec === 'ssl' ? 993 : 143));
+      var ids = String(g('mail.account.' + acc + '.identities') || '').split(',');
+      var id = (ids[0] || '').trim(), ip = 'mail.identity.' + id + '.';
+      var email = g(ip + 'useremail') || '';
+      var outKey = g(ip + 'smtpServer') || g(ip + 'outgoingServer') ||
+                   g('mail.smtp.defaultserver') || g('mail.outgoingserver.defaultserver');
+      var kind = provider(host) || (pop ? 'POP' : 'IMAP');
+      row(out, 'Thunderbird', g(sp + 'name'), g(ip + 'fullName'), email, kind,
+          server(host, port, sec, g(sp + 'userName')), smtp(outKey));
+    });
+  });
+}
+
+// ---- Vivaldi Mail: "vivaldi.mail.accounts" in each profile's Preferences ------
+function vivaldi(root, out, notes) {
+  ls(root).forEach(function (p) {
+    var d = readJSON(root + '/' + p + '/Preferences');
+    var list = d && d.vivaldi && d.vivaldi.mail && d.vivaldi.mail.accounts;
+    if (!list || !list.forEach) return;
+    list.forEach(function (a) {
+      if (!a || typeof a !== 'object') return;
+      function sec(v) {
+        v = String(v || '').toLowerCase();
+        return v === 'ssl' || v === 'tls' ? 'ssl' : v === 'starttls' ? 'starttls' : (v === 'none' || v === 'plain') ? 'none' : '';
+      }
+      var t = String(a.accountType || a.MAIL_ACCOUNT_TYPE || a.type || '').toLowerCase();
+      var host = a.MAIL_SERVER || a.MAIL_IMAP_SERVER || '';
+      var pop = /pop/.test(t);
+      var kind = provider(host) || (/gmail|google/.test(t) ? 'Google' : /outlook|microsoft|office/.test(t) ? 'Microsoft'
+                 : /yahoo/.test(t) ? 'Yahoo' : pop ? 'POP' : 'IMAP');
+      row(out, 'Vivaldi', a.MAIL_ACCOUNT_NAME || a.MAIL_DESCRIPTION || '', a.MAIL_NAME, a.MAIL_EMAIL, kind,
+          server(host, num(a.MAIL_PORT), sec(a.MAIL_SOCKET_TYPE), a.MAIL_USER),
+          server(a.MAIL_SMTP_SERVER, num(a.MAIL_SMTP_PORT), sec(a.MAIL_SMTP_SOCKET_TYPE), a.MAIL_SMTP_USER));
+    });
+  });
+}
+
+// ---- Apple Mail: ~/Library/Accounts/Accounts4.sqlite, dumped by the shell -----
+function unarchive(path) {
+  var d = $.NSData.dataWithContentsOfFile(path);
+  if (!d || d.isNil() || d.length === 0) return null;
+  var o = null;
+  try { o = $.NSKeyedUnarchiver.unarchiveObjectWithData(d); } catch (e) { o = null; }
+  if (!o || (o.isNil && o.isNil())) {
+    try { o = $.NSPropertyListSerialization.propertyListWithDataOptionsFormatError(d, 0, null, null); } catch (e) { o = null; }
+  }
+  if (!o || (o.isNil && o.isNil())) {
+    var s = $.NSString.alloc.initWithDataEncoding(d, $.NSUTF8StringEncoding);
+    return (s && !s.isNil()) ? s.js : null;
+  }
+  try { return ObjC.deepUnwrap(o); } catch (e) { return null; }
+}
+function appleMail(accFile, propFile, propDir, out, notes) {
+  var accounts = readJSON(accFile) || [], props = readJSON(propFile) || [];
+  var byId = {};
+  accounts.forEach(function (a) { a.props = {}; a.children = []; byId[a.id] = a; });
+  props.forEach(function (p) {
+    var a = byId[p.owner];
+    if (!a || !p.key || isSecret(p.key)) return;
+    var v = unarchive(propDir + '/' + p.id);
+    if (v !== null && v !== undefined) a.props[p.key] = v;
+  });
+  accounts.forEach(function (a) { if (a.parent && byId[a.parent]) byId[a.parent].children.push(a); });
+  function type(a) { return String(a.type || '').toLowerCase(); }
+  function family(a) { var r = [a]; a.children.forEach(function (c) { r = r.concat(family(c)); }); return r; }
+  function find(nodes, re) {
+    for (var i = 0; i < nodes.length; i++) {
+      for (var k in nodes[i].props) {
+        if (!re.test(k)) continue;
+        var v = nodes[i].props[k];
+        if (v === null || v === undefined || v === '') continue;
+        return v;
+      }
+    }
+    return null;
+  }
+  function firstEmail(v) {
+    if (!v) return null;
+    if (typeof v === 'string') return v.indexOf('@') > 0 ? v : null;
+    if (v.forEach) { for (var i = 0; i < v.length; i++) { var e = firstEmail(v[i]); if (e) return e; } return null; }
+    if (typeof v === 'object') { for (var k in v) { var e2 = firstEmail(v[k]); if (e2) return e2; } }
+    return null;
+  }
+  function truthy(v) { return v === true || v === 1 || v === '1' || v === 'YES'; }
+  function falsy(v) { return v === false || v === 0 || v === '0' || v === 'NO'; }
+  // SSLEnabled says whether TLS is used; SSLIsDirect false means it starts with STARTTLS.
+  function security(nodes) {
+    var ssl = find(nodes, /^sslenabled$|^usessl$/i), direct = find(nodes, /^sslisdirect$/i);
+    if (truthy(ssl)) return falsy(direct) ? 'starttls' : 'ssl';
+    if (falsy(ssl)) return 'none';
+    return '';
+  }
+  var smtps = accounts.filter(function (a) { return /smtp/.test(type(a)); });
+  function smtpFor(nodes, email) {
+    // Linked by identifier in a property (SendingAccountIdentifier), or as a child of the account.
+    var ids = {};
+    nodes.forEach(function (n) { for (var k in n.props) { var v = n.props[k]; if (typeof v === 'string') ids[v] = 1; } });
+    for (var i = 0; i < smtps.length; i++) {
+      var s = smtps[i];
+      if ((s.ident && ids[s.ident]) || nodes.some(function (n) { return n.id === s.parent; })) return s;
+    }
+    // Otherwise the one outgoing server registered for the same address.
+    if (!email) return null;
+    var same = smtps.filter(function (s) {
+      var e = firstEmail(find([s], /emailaddress/i)) || firstEmail(s.user);
+      return e && e.toLowerCase() === email.toLowerCase() && find([s], /^hostname$/i);
+    });
+    return same.length === 1 ? same[0] : null;
+  }
+  accounts.forEach(function (a) {
+    if (a.parent && byId[a.parent]) return;           // top-level accounts only
+    var top = type(a);
+    if (/smtp/.test(top)) return;
+    var fam = family(a);
+    var types = fam.map(type).join(' ');
+    if (!/imap|pop|exchange|ews|mail/.test(types)) return;   // no mail in this account
+    var node = fam.filter(function (n) { return /imap|pop/.test(type(n)); })[0] || a;
+    var nodes = [node].concat(fam.filter(function (n) { return n !== node; }));
+    var kind;
+    if (/google/.test(top)) kind = 'Google';
+    else if (/appleaccount|icloud|mobileme|appleid/.test(top)) kind = 'iCloud';
+    else if (/exchange|ews/.test(top)) kind = 'Exchange';
+    else if (/yahoo/.test(top)) kind = 'Yahoo';
+    else if (/aol/.test(top)) kind = 'AOL';
+    else if (/hotmail|outlook|microsoft/.test(top)) kind = 'Microsoft';
+    else if (/pop/.test(type(node))) kind = 'POP';
+    else if (/imap/.test(type(node))) kind = 'IMAP';
+    else kind = 'Other';
+    // Server settings come from the mail entry itself, never from calendar or contacts entries.
+    var own = node === a ? [a] : [node, a];
+    var host = find(own, /^hostname$/i);
+    var port = num(find(own, /^portnumber$/i));
+    var email = firstEmail(find(nodes, /emailaddress/i)) || firstEmail(find([a], /primaryemail/i)) ||
+                firstEmail(node.user) || firstEmail(a.user);
+    if ((kind === 'IMAP' || kind === 'POP') && provider(host)) kind = provider(host);
+    var inc = host ? server(host, port, security(own), node.user || a.user) : '—';
+    var s = smtpFor(nodes, email), outg = '—';
+    if (s) outg = server(find([s], /^hostname$/i), num(find([s], /^portnumber$/i)), security([s]), s.user);
+    row(out, 'Apple Mail', a.descr || node.descr, find(nodes, /fullusername|fullname|displayname/i), email, kind, inc, outg);
+  });
+}
+
+// ---- Outlook (classic): Account* tables in Outlook.sqlite, dumped by the shell --
+// Best effort: Outlook's database layout is not documented, so columns are matched by name.
+function outlook(dir, out, notes) {
+  var found = 0;
+  ls(dir).forEach(function (f) {
+    if (!/\.json$/.test(f)) return;
+    var table = f.replace(/\.json$/, '');
+    var rows = readJSON(dir + '/' + f) || [];
+    rows.forEach(function (r) {
+      var email = null, name = null, label = null, inHost = null, outHost = null, inPort = null, outPort = null;
+      for (var k in r) {
+        if (isSecret(k)) continue;
+        var v = r[k], lk = k.toLowerCase();
+        if (typeof v !== 'string' && typeof v !== 'number') continue;
+        if (!email && typeof v === 'string' && /mail|address/.test(lk) && /^[^@\s]+@[^@\s]+\.[a-z]+$/i.test(v)) email = v;
+        else if (/(smtp|outgoing|send).*(server|host)/.test(lk)) outHost = outHost || v;
+        else if (/(server|host)/.test(lk) && !/port/.test(lk)) inHost = inHost || v;
+        else if (/(smtp|outgoing|send).*port/.test(lk)) outPort = outPort || num(v);
+        else if (/port/.test(lk)) inPort = inPort || num(v);
+        else if (/(full|display|user).*name/.test(lk) && typeof v === 'string') name = name || v;
+        else if (/(account).*(name|description)/.test(lk) && typeof v === 'string') label = label || v;
+      }
+      if (!email) return;
+      var kind = /exchange/i.test(table) ? 'Exchange' : /pop/i.test(table) ? 'POP' : (provider(inHost) || 'IMAP');
+      found++;
+      row(out, 'Outlook', label, name, email, kind, server(inHost, inPort, '', ''), server(outHost, outPort, '', ''));
+    });
+  });
+  if (!found) notes.push('Outlook accounts could not be read. Sign in to each account again in Outlook on the new Mac.');
+}
+
+function run(argv) {
+  var out = [], notes = [];
+  var i = 0;
+  while (i < argv.length) {
+    var k = argv[i], step = k === 'apple' ? 4 : 2;
+    try {
+      if (k === 'apple') appleMail(argv[i + 1], argv[i + 2], argv[i + 3], out, notes);
+      else if (k === 'thunderbird') thunderbird(argv[i + 1], out, notes);
+      else if (k === 'vivaldi') vivaldi(argv[i + 1], out, notes);
+      else if (k === 'outlook') outlook(argv[i + 1], out, notes);
+      else if (k === 'note') notes.push(argv[i + 1]);
+    } catch (e) {
+      notes.push('Reading ' + k + ' mail accounts failed: ' + e);
+    }
+    i += step;
+  }
+  return out.concat(notes.map(function (n) { return '!note\t' + clean(n); })).join('\n');
+}
+JS
+
 jxa() { t 60 /usr/bin/osascript -l JavaScript "$@" 2>/dev/null; }
 
 echo ""
@@ -436,6 +712,71 @@ else
 fi
 md ""
 md "_Safari extensions come bundled with apps, so they appear in the Applications list._"
+
+# ======================================================= EMAIL ACCOUNTS ======
+section "Email accounts"
+progress "Email accounts (never passwords)"
+MAILARGS=()
+# sql_copy SRC DEST — copy an SQLite database with its journal, so a running app is never disturbed.
+sql_copy() {
+  cp "$1" "$2" 2>/dev/null || return 1
+  local x; for x in -wal -shm; do [ -e "$1$x" ] && cp "$1$x" "$2$x" 2>/dev/null; done
+  return 0
+}
+ACCDB="$HOME/Library/Accounts/Accounts4.sqlite"
+if [ -e "$ACCDB" ]; then
+  if sql_copy "$ACCDB" "$TMP/acc.sqlite"; then
+    mkdir -p "$TMP/accprops"
+    if t 60 sqlite3 -json "$TMP/acc.sqlite" "select a.Z_PK as id, a.ZPARENTACCOUNT as parent, a.ZIDENTIFIER as ident,
+           a.ZUSERNAME as user, a.ZACCOUNTDESCRIPTION as descr, t.ZIDENTIFIER as type
+           from ZACCOUNT a left join ZACCOUNTTYPE t on t.Z_PK = a.ZACCOUNTTYPE;" >"$TMP/acc-accounts.json" 2>/dev/null &&
+       t 60 sqlite3 -json "$TMP/acc.sqlite" "select p.Z_PK as id, p.ZOWNER as owner, p.ZKEY as key,
+           writefile('$TMP/accprops/' || p.Z_PK, p.ZVALUE) as bytes from ZACCOUNTPROPERTY p
+           where lower(p.ZKEY) not like '%pass%' and lower(p.ZKEY) not like '%token%'
+             and lower(p.ZKEY) not like '%secret%' and lower(p.ZKEY) not like '%credential%';" >"$TMP/acc-props.json" 2>/dev/null; then
+      MAILARGS+=(apple "$TMP/acc-accounts.json" "$TMP/acc-props.json" "$TMP/accprops")
+    else
+      MAILARGS+=(note "Apple Mail accounts could not be read: the accounts database has an unexpected layout.")
+    fi
+  else
+    MAILARGS+=(note "Apple Mail accounts could not be read because macOS protects them. To include them, turn on Full Disk Access for Terminal (or for Software Migrator, if it runs the scan) in System Settings → Privacy & Security → Full Disk Access, then scan again.")
+  fi
+fi
+[ -d "$HOME/Library/Thunderbird/Profiles" ] && MAILARGS+=(thunderbird "$HOME/Library/Thunderbird/Profiles")
+[ -d "$HOME/Library/Application Support/Vivaldi" ] && MAILARGS+=(vivaldi "$HOME/Library/Application Support/Vivaldi")
+OLK="$HOME/Library/Group Containers/UBF8T346G9.Office/Outlook/Outlook 15 Profiles"
+n=0
+for db in "$OLK"/*/Data/Outlook.sqlite; do
+  [ -e "$db" ] || continue
+  n=$((n + 1)); od="$TMP/outlook$n"; mkdir -p "$od"
+  if sql_copy "$db" "$od/o.sqlite"; then
+    t 60 sqlite3 "$od/o.sqlite" "select name from sqlite_master where type='table' and name like 'Account%';" 2>/dev/null |
+    while IFS= read -r tb; do
+      case "$tb" in *[!A-Za-z0-9_]*|'') continue ;; esac
+      t 60 sqlite3 -json "$od/o.sqlite" "select * from \"$tb\";" >"$od/$tb.json" 2>/dev/null
+    done
+    rm -f "$od"/o.sqlite*
+  fi
+  MAILARGS+=(outlook "$od")
+done
+if [ "$n" = 0 ] && { [ -d "/Applications/Microsoft Outlook.app" ] || [ -d "$HOME/Applications/Microsoft Outlook.app" ]; }; then
+  MAILARGS+=(note "Microsoft Outlook keeps its accounts where this scan can't read them. Sign in to each account again in Outlook on the new Mac.")
+fi
+
+MAILOUT=""
+[ "${#MAILARGS[@]}" -gt 0 ] && MAILOUT="$(jxa "$TMP/mail.js" "${MAILARGS[@]}")"
+MAILROWS="$(printf '%s\n' "$MAILOUT" | grep -v '^!note' | grep . )"
+if [ -z "$MAILROWS" ]; then
+  md "_No email accounts found._"
+else
+  md "| App | Account | Name | Address | Type | Incoming | Outgoing |"
+  md "|---|---|---|---|---|---|---|"
+  printf '%s\n' "$MAILROWS" | sort -f | awk -F'\t' '{printf "| %s | %s | %s | %s | %s | %s | %s |\n",$1,$2,$3,$4,$5,$6,$7}' >>"$BODY"
+  summary "Email accounts" "$(printf '%s\n' "$MAILROWS" | grep -c .)"
+fi
+md ""
+md "_Passwords are not included. Software Migrator can turn IMAP and POP accounts into a setup profile for the new Mac; macOS then asks for each password._"
+printf '%s\n' "$MAILOUT" | grep '^!note' | cut -f2- | while IFS= read -r note; do md ""; md "- $note"; done
 
 # ========================================================= SYSTEM ADD-ONS ====
 section "System add-ons, drivers and background items"

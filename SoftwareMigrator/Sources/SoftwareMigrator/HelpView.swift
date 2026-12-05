@@ -16,6 +16,7 @@ struct HelpView: View {
         ("App Store apps", "The App Store page opens; click Get"),
         ("Python, Node, Rust, Ruby packages; VS Code extensions", "The matching command (pipx, npm -g, cargo, gem, code --install-extension)"),
         ("Browser extensions", "The store page opens"),
+        ("Email accounts", "IMAP and POP accounts go into a setup profile (macOS asks for each password when you install it). Google, iCloud and Microsoft accounts: Open Internet Accounts. Passwords are never copied"),
         ("Fonts, plug-ins, drivers, …", "Listed for reference only"),
     ]
 

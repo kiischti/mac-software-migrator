@@ -24,7 +24,8 @@ public enum MarkdownExporter {
 
     private static func name(_ r: ResolvedItem) -> String {
         if let h = r.item.host, !h.isEmpty,
-           r.item.kind == .editorExtension || r.item.kind == .browserExtension || r.item.kind == .reference {
+           r.item.kind == .editorExtension || r.item.kind == .browserExtension || r.item.kind == .reference
+            || r.item.kind == .mailAccount {
             return "\(r.item.name) (\(h))"
         }
         return r.item.name
@@ -54,6 +55,10 @@ public enum MarkdownExporter {
     }
 
     private static func installVia(_ r: ResolvedItem) -> String {
+        if let m = r.item.mail {
+            return m.fitsInProfile ? "Setup profile" : m.type == .imap || m.type == .pop || m.type == .other
+                ? "Set up by hand" : "Internet Accounts"
+        }
         guard r.methods.indices.contains(r.selectedMethod) else { return "Not installable" }
         let m = r.methods[r.selectedMethod]
         switch m {

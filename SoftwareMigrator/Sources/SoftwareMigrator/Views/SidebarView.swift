@@ -16,10 +16,10 @@ struct SidebarView: View {
                 ForEach(Category.allCases) { cat in
                     if let st = model.stats[cat] {
                         Label(cat.rawValue, systemImage: cat.symbol)
-                            .badge(cat == .reference ? 0 : st.toInstall)
-                            .help("\(st.total) items, \(st.toInstall) to install")
+                            .badge(cat == .reference ? 0 : cat == .email ? st.total : st.toInstall)
+                            .help(cat == .email ? plural(st.total, "email account") : "\(st.total) items, \(st.toInstall) to install")
                             .tag(SidebarSelection.category(cat))
-                            .contextMenu { tickMenu(.category(cat)) }
+                            .contextMenu { if cat != .email { tickMenu(.category(cat)) } }
                     }
                 }
             }

@@ -7,7 +7,7 @@ Moving to a new Mac from one or more old ones? **Mac Software Migrator** makes a
 - **Scanner** (`mac-inventory.command`): runs on any old Mac, no install needed. It lists apps, Homebrew, MacPorts, Mac App Store apps, Python/Node/Rust/Ruby packages, editor and browser extensions, plug-ins, fonts and more, in a readable Markdown report.
 - **App** (Software Migrator): a native Mac app for Intel and Apple Silicon (macOS 13 or later). Drop the reports from your old Macs on it, tick what you want, click **Install**. It uses Homebrew (or direct downloads) for apps, opens the App Store for App Store apps, and shows live progress.
 
-**[Download version 1.2](https://github.com/kiischti/mac-software-migrator/releases/latest)**
+**[Download version 1.3](https://github.com/kiischti/mac-software-migrator/releases/latest)**
 
 <details><summary>Dark Mode</summary>
 
@@ -42,6 +42,7 @@ The report lands on the Desktop in `inventory-<ComputerName>-<date>/`. To write 
 | Hand-installed tools | Non-Homebrew files in `/usr/local/bin`, `~/bin`, `~/.local/bin` |
 | Extensions | VS Code, Cursor, VSCodium, Windsurf, JetBrains, Sublime, Vim; Chrome, Brave, Edge, Arc, Vivaldi, Opera, Firefox |
 | System add-ons | Installer packages, system and kernel extensions, launch agents/daemons, helpers, preference panes, audio plug-ins, Quick Look, screen savers, input methods, services, colour profiles, fonts, printers and drivers, VMs |
+| Email accounts | Apple Mail, Thunderbird, Vivaldi Mail and (best effort) Outlook: account name, address, type and server settings. **Never passwords.** Apple Mail accounts need Full Disk Access for Terminal (System Settings → Privacy & Security → Full Disk Access); without it the report says so |
 | Config | Names of dotfiles in your home folder (never their contents) |
 
 Not covered: login items (they need extra permissions; check System Settings → General → Login Items) and apps outside the two Applications folders.
@@ -96,6 +97,14 @@ How things get installed:
 If Homebrew isn't installed, a banner offers **Install Homebrew** (it opens Terminal with the official installer).
 When an install needs your administrator password, macOS asks with a normal password dialog. The app never stores it.
 
+### Email accounts
+
+The **Email accounts** section lists the mail accounts found on the old Macs. Passwords are never copied.
+
+- **IMAP and POP accounts** go into a setup profile: tick them and click **Create Setup Profile…**. Install the profile (System Settings → General → Device Management) and macOS asks for each account's password; the accounts then appear in Mail. Apple Mail accounts are ticked for you; accounts from Thunderbird or Vivaldi can be added too.
+- **Google, iCloud, Microsoft, Yahoo, AOL and Exchange accounts** sign in through the provider's page: **Open Internet Accounts** and add them there.
+- Accounts from **Thunderbird, Vivaldi or Outlook** can also be set up again in that app; **Copy Settings** copies the server settings.
+
 **File ▸ Export Merged List…** saves the merged list. Choose **Software Migrator list (JSON)** to open it again later in the app (it keeps every Mac and item), or **Markdown** for reading and printing.
 
 ### Keyboard shortcuts
@@ -121,7 +130,7 @@ Right-click any row, category or Mac in the sidebar for the same actions.
 
 ```bash
 cd SoftwareMigrator
-swift test        # 59 unit tests for parsing, merging, resolving and installing
+swift test        # 65 unit tests for parsing, merging, resolving, installing and email accounts
 ./build.sh        # universal (Intel + Apple Silicon) app and zip in dist/
 ```
 
