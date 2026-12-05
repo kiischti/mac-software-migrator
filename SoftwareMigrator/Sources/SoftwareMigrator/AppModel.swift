@@ -23,10 +23,13 @@ enum Pref {
     static let installMethod = "installMethod"          // "homebrew" | "direct"
     static let autoTickLanguages = "autoTickLanguages"  // Bool, default false
     static let notifyOnFinish = "notifyOnFinish"        // Bool, default true
+    static let checkForUpdates = "checkForUpdates"      // Bool, default true
+    static let lastUpdateCheck = "lastUpdateCheck"      // Date
+    static let skippedVersion = "skippedVersion"        // String, e.g. "1.2"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
-            installMethod: "homebrew", autoTickLanguages: false, notifyOnFinish: true,
+            installMethod: "homebrew", autoTickLanguages: false, notifyOnFinish: true, checkForUpdates: true,
         ])
     }
     static var preferDirect: Bool { UserDefaults.standard.string(forKey: installMethod) == "direct" }
@@ -160,7 +163,7 @@ final class AppModel: ObservableObject {
                 set: { self.statusFilter = $0 ? .toInstall : .all })
     }
 
-    private func isInstalled(_ r: ResolvedItem) -> Bool {
+    func isInstalled(_ r: ResolvedItem) -> Bool {
         if case .installed = r.installed { return true } else { return false }
     }
 
@@ -282,15 +285,18 @@ final class AppModel: ObservableObject {
         var added: [String] = []
         for url in urls {
             do {
-                let inv = try InventoryParser.parse(url: url)
-                if inventories.contains(where: { $0.sourceURL == inv.sourceURL }) { continue }
-                inventories.append(inv)
-                added.append(inv.machine)
+                for inv in try InventoryParser.parseAll(url: url) {
+                    if inventories.contains(where: { $0.sourceURL == inv.sourceURL }) { continue }
+                    inventories.append(inv)
+                    added.append(inv.machine)
+                }
+            } catch let e as InventoryParseError {
+                failures.append(e.description)
             } catch {
-                failures.append("\(url.lastPathComponent): \(error)")
+                failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
             }
         }
-        if !failures.isEmpty { errorMessage = "Could not read:\n" + failures.joined(separator: "\n") }
+        if !failures.isEmpty { errorMessage = failures.joined(separator: "\n\n") }
         rebuild()
         return added
     }
@@ -571,8 +577,8 @@ final class AppModel: ObservableObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = [.folder, UTType(filenameExtension: "md") ?? .plainText]
-        panel.message = "Choose inventory folders or inventory.md files"
+        panel.allowedContentTypes = [.folder, UTType(filenameExtension: "md") ?? .plainText, .json]
+        panel.message = "Choose inventory folders, inventory.md files or saved lists (.json)"
         if panel.runModal() == .OK { addInventories(panel.urls) }
     }
 
@@ -598,10 +604,10 @@ final class AppModel: ObservableObject {
                 let ok = found.filter { u in
                     var isDir: ObjCBool = false
                     FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir)
-                    return isDir.boolValue || u.pathExtension.lowercased() == "md"
+                    return isDir.boolValue || ["md", "json"].contains(u.pathExtension.lowercased())
                 }
                 if !ok.isEmpty { self.addInventories(ok) }
-                else if !found.isEmpty { self.errorMessage = "Drop inventory folders or .md files." }
+                else if !found.isEmpty { self.errorMessage = "Drop inventory folders, inventory.md files or saved lists (.json)." }
             }
         }
         return any
@@ -644,12 +650,26 @@ final class AppModel: ObservableObject {
     func exportMerged() {
         guard !resolved.isEmpty else { return }
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "merged-inventory.md"
-        panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+        let md = UTType(filenameExtension: "md") ?? .plainText
+        let format = ExportFormatChooser(panel: panel, markdown: md)
+        panel.nameFieldStringValue = "Software list.json"
+        panel.allowedContentTypes = [.json]
+        panel.accessoryView = format.view
+        panel.isExtensionHidden = false
         guard panel.runModal() == .OK, let dest = panel.url else { return }
-        let text = MarkdownExporter.export(resolved, machines: machineNames)
-        do { try text.write(to: dest, atomically: true, encoding: .utf8) }
-        catch { errorMessage = "Could not write the file: \(error.localizedDescription)" }
+        do {
+            if format.isJSON {
+                let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+                var dates: [String: String] = [:]
+                for inv in inventories { if let g = inv.generated, dates[inv.machine] == nil { dates[inv.machine] = g } }
+                let list = ListFile(generator: "Software Migrator \(version)", machines: machineNames,
+                                    scanDates: dates, items: resolved.map(\.item))
+                try list.encoded().write(to: dest, options: .atomic)
+            } else {
+                try MarkdownExporter.export(resolved, machines: machineNames)
+                    .write(to: dest, atomically: true, encoding: .utf8)
+            }
+        } catch { errorMessage = "Could not write the file: \(error.localizedDescription)" }
     }
 
     // MARK: Item actions
@@ -792,3 +812,42 @@ extension Category {
 
 /// "1 item", "2 items".
 func plural(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+
+
+/// Format pop-up under the Export save panel: a JSON list (can be opened again) or Markdown (for reading).
+@MainActor
+final class ExportFormatChooser: NSObject {
+    let view: NSView
+    private let popup: NSPopUpButton
+    private weak var panel: NSSavePanel?
+    private let markdown: UTType
+    var isJSON: Bool { popup.indexOfSelectedItem == 0 }
+
+    init(panel: NSSavePanel, markdown: UTType) {
+        self.panel = panel
+        self.markdown = markdown
+        popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        popup.addItems(withTitles: ["Software Migrator list (JSON) – can be opened again",
+                                    "Markdown – for reading and printing"])
+        let label = NSTextField(labelWithString: "Format:")
+        let stack = NSStackView(views: [label, popup])
+        stack.orientation = .horizontal
+        stack.edgeInsets = NSEdgeInsets(top: 8, left: 20, bottom: 8, right: 20)
+        view = stack
+        super.init()
+        popup.target = self
+        popup.action = #selector(changed)
+    }
+
+    @objc private func changed() {
+        guard let panel else { return }
+        let base = (panel.nameFieldStringValue as NSString).deletingPathExtension
+        if isJSON {
+            panel.allowedContentTypes = [.json]
+            panel.nameFieldStringValue = base + ".json"
+        } else {
+            panel.allowedContentTypes = [markdown]
+            panel.nameFieldStringValue = base + ".md"
+        }
+    }
+}

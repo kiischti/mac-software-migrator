@@ -7,7 +7,7 @@ Moving to a new Mac from one or more old ones? **Mac Software Migrator** makes a
 - **Scanner** (`mac-inventory.command`): runs on any old Mac, no install needed. It lists apps, Homebrew, MacPorts, Mac App Store apps, Python/Node/Rust/Ruby packages, editor and browser extensions, plug-ins, fonts and more, in a readable Markdown report.
 - **App** (Software Migrator): a native Mac app for Intel and Apple Silicon (macOS 13 or later). Drop the reports from your old Macs on it, tick what you want, click **Install**. It uses Homebrew (or direct downloads) for apps, opens the App Store for App Store apps, and shows live progress.
 
-**[Download version 1.1](https://github.com/kiischti/mac-software-migrator/releases/latest)**
+**[Download version 1.2](https://github.com/kiischti/mac-software-migrator/releases/latest)**
 
 <details><summary>Dark Mode</summary>
 
@@ -70,6 +70,8 @@ It is signed for local use only, not notarized by Apple, so the first time on th
 right-click the app → **Open** → **Open**. If macOS still refuses, run
 `xattr -dr com.apple.quarantine "/Applications/Software Migrator.app"`.
 
+The app checks GitHub for new versions once a day and offers to download and install them (**Software Migrator ▸ Check for Updates…** checks right away; turn it off in Settings).
+
 ### Use it
 
 1. Run `mac-inventory.command` on each old Mac (or, from the app: **File ▸ Save Scanner Script…**).
@@ -94,7 +96,7 @@ How things get installed:
 If Homebrew isn't installed, a banner offers **Install Homebrew** (it opens Terminal with the official installer).
 When an install needs your administrator password, macOS asks with a normal password dialog. The app never stores it.
 
-**File ▸ Export Merged List…** saves the merged list as Markdown.
+**File ▸ Export Merged List…** saves the merged list. Choose **Software Migrator list (JSON)** to open it again later in the app (it keeps every Mac and item), or **Markdown** for reading and printing.
 
 ### Keyboard shortcuts
 
@@ -119,7 +121,7 @@ Right-click any row, category or Mac in the sidebar for the same actions.
 
 ```bash
 cd SoftwareMigrator
-swift test        # 50 unit tests for parsing, merging, resolving and installing
+swift test        # 59 unit tests for parsing, merging, resolving and installing
 ./build.sh        # universal (Intel + Apple Silicon) app and zip in dist/
 ```
 

@@ -44,8 +44,7 @@ struct ItemTableView: View {
                 if let t = model.loadingText {
                     VStack(spacing: 8) { ProgressView(); Text(t).foregroundStyle(.secondary) }
                 } else if model.snapshot != nil {
-                    Text(model.resolved.isEmpty ? "No items" : "No items match the current filters")
-                        .foregroundStyle(.secondary)
+                    EmptyTableMessage(model: model)
                 }
             }
         }
@@ -190,5 +189,42 @@ private struct MethodCell: View {
         .labelsHidden()
         .pickerStyle(.menu)
         .disabled(r.methods.count < 2)
+    }
+}
+
+
+/// Says why the table is empty and offers the one action that shows something.
+struct EmptyTableMessage: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        let inView = model.items(in: model.sidebarSelection)
+        let installed = inView.filter { model.isInstalled($0) }.count
+        let searching = !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty
+
+        VStack(spacing: 10) {
+            if model.resolved.isEmpty {
+                Text("No items").foregroundStyle(.secondary)
+            } else if inView.isEmpty {
+                Text("Nothing in this category.").foregroundStyle(.secondary)
+            } else if model.statusFilter == .toInstall && installed == inView.count {
+                Text("Everything here is already on this Mac")
+                    .font(.headline)
+                Text("All \(plural(inView.count, "item")) are installed, so \"To Install\" shows nothing.")
+                    .foregroundStyle(.secondary)
+                Button("Show All") { model.statusFilter = .all }
+            } else if model.statusFilter == .installed && installed == 0 {
+                Text("None of these items are on this Mac yet").font(.headline)
+                Button("Show All") { model.statusFilter = .all }
+            } else if searching {
+                Text("Nothing matches \u{201C}\(model.searchText)\u{201D}").foregroundStyle(.secondary)
+                Button("Clear Search") { model.searchText = "" }
+            } else {
+                Text("No items match the current filters").foregroundStyle(.secondary)
+                Button("Show All") { model.statusFilter = .all; model.searchText = "" }
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding()
     }
 }

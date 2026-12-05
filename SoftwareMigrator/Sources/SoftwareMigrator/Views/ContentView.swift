@@ -3,6 +3,7 @@ import MigratorCore
 
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
+    @ObservedObject private var updater = UpdateController.shared
     @Environment(\.undoManager) private var undoManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -12,6 +13,7 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 230, ideal: 250, max: 320)
         } detail: {
             VStack(spacing: 0) {
+                UpdateBanner(updater: updater)
                 HomebrewBanner()
                 if model.inventories.isEmpty {
                     EmptyStateView()
@@ -25,7 +27,10 @@ struct ContentView: View {
         .navigationTitle("Software Migrator")
         .searchable(text: $model.searchText, placement: .toolbar, prompt: "Search name or identifier")
         .toolbar(id: "main") { toolbarContent }
-        .onAppear { model.undoManager = undoManager }
+        .onAppear {
+            model.undoManager = undoManager
+            UpdateController.shared.checkInBackgroundIfDue()
+        }
         .onDrop(of: [.fileURL], isTargeted: $model.dropTargeted) { providers in
             model.handleDrop(providers)
         }
@@ -33,6 +38,10 @@ struct ContentView: View {
                                     set: { if !$0 { model.finishInstallSheet() } })) {
             InstallSheet()
                 .environmentObject(model)
+        }
+        .sheet(isPresented: Binding(get: { updater.sheetShown && model.installPhase == .idle && !model.scanSheetShown },
+                                    set: { if !$0 { updater.close() } })) {
+            UpdateSheet(updater: updater)
         }
         .sheet(isPresented: $model.scanSheetShown) {
             ScanSheet()

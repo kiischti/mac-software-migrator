@@ -6,6 +6,11 @@ struct AppCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // App menu
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { UpdateController.shared.checkNow() }
+        }
+
         // File
         CommandGroup(replacing: .newItem) {
             Button("Open Inventory…") { model.openInventoryPanel() }

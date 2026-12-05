@@ -15,14 +15,24 @@ enum SelfTest {
         var inventories: [Inventory] = []
         for p in paths {
             do {
-                let inv = try InventoryParser.parse(url: URL(fileURLWithPath: p))
-                inventories.append(inv)
-                print("Parsed \(inv.machine) (\(inv.generated ?? "no date")): \(inv.items.count) items  [\(p)]")
+                for inv in try InventoryParser.parseAll(url: URL(fileURLWithPath: p)) {
+                    inventories.append(inv)
+                    print("Parsed \(inv.machine) (\(inv.generated ?? "no date")): \(inv.items.count) items  [\(p)]")
+                }
             } catch {
                 print("PARSE ERROR \(p): \(error)")
             }
         }
         let merged = Merger.merge(inventories)
+        // Testing aid: MIGRATOR_SAVE_LIST=<path> saves the merged items as a JSON list, like Export does.
+        if let out = ProcessInfo.processInfo.environment["MIGRATOR_SAVE_LIST"] {
+            let names = inventories.map(\.machine).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            var dates: [String: String] = [:]
+            for inv in inventories { if let g = inv.generated, dates[inv.machine] == nil { dates[inv.machine] = g } }
+            try? ListFile(generator: "selftest", machines: names, scanDates: dates, items: merged).encoded()
+                .write(to: URL(fileURLWithPath: out))
+            print("Saved list: \(out)")
+        }
         print("Merged: \(merged.count) items from \(inventories.count) machines")
 
         var catalog: HomebrewCatalog?

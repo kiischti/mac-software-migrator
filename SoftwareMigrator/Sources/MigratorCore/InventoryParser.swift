@@ -3,11 +3,23 @@ import Foundation
 public enum InventoryParseError: Error, CustomStringConvertible {
     case noInventoryFound(URL)
     case unreadable(URL)
+    case noItems(URL)
+    case exportedMarkdown(URL)
+    case notAList(URL)
+    case newerFormat(URL)
 
     public var description: String {
         switch self {
         case .noInventoryFound(let u): return "No inventory.md found in \(u.path)"
         case .unreadable(let u): return "Could not read \(u.path)"
+        case .noItems(let u):
+            return "\(u.lastPathComponent) contains no software. Open an inventory folder made by mac-inventory.command, or a list saved by Software Migrator (.json)."
+        case .exportedMarkdown(let u):
+            return "\(u.lastPathComponent) is a list exported for reading, so it can't be opened again. Open the inventory folders from your old Macs instead, or export the list again as \"Software Migrator list (JSON)\"."
+        case .notAList(let u):
+            return "\(u.lastPathComponent) is not a Software Migrator list."
+        case .newerFormat(let u):
+            return "\(u.lastPathComponent) was saved by a newer version of Software Migrator. Update the app to open it."
         }
     }
 }
@@ -15,6 +27,17 @@ public enum InventoryParseError: Error, CustomStringConvertible {
 public enum InventoryParser {
 
     // MARK: Entry points
+
+    /// Opens an inventory folder, an inventory.md, or a saved list (.json, which may hold several Macs).
+    public static func parseAll(url: URL) throws -> [Inventory] {
+        if url.pathExtension.lowercased() == "json" {
+            guard let data = try? Data(contentsOf: url) else { throw InventoryParseError.unreadable(url) }
+            let invs = try ListFile.decode(data, source: url).inventories(source: url)
+            guard !invs.isEmpty else { throw InventoryParseError.noItems(url) }
+            return invs
+        }
+        return [try parse(url: url)]
+    }
 
     public static func parse(url: URL) throws -> Inventory {
         let fm = FileManager.default
@@ -40,8 +63,11 @@ public enum InventoryParser {
         }
         guard let data = try? Data(contentsOf: file) else { throw InventoryParseError.unreadable(file) }
         let text = String(decoding: data, as: UTF8.self)
+        if text.hasPrefix("# Merged software list") { throw InventoryParseError.exportedMarkdown(file) }
         let dir = file.deletingLastPathComponent()
-        return parse(markdown: text, machineFallback: dir.lastPathComponent, sourceURL: file, sidecarDirectory: dir)
+        let inv = parse(markdown: text, machineFallback: dir.lastPathComponent, sourceURL: file, sidecarDirectory: dir)
+        guard !inv.items.isEmpty else { throw InventoryParseError.noItems(file) }
+        return inv
     }
 
     public static func parse(markdown: String, machineFallback: String, sourceURL: URL, sidecarDirectory: URL?) -> Inventory {

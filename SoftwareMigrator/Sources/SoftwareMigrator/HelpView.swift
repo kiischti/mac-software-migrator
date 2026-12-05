@@ -47,7 +47,7 @@ struct HelpView: View {
                 }
 
                 Text("If Homebrew is not installed, a banner offers Install Homebrew (it opens Terminal with the official installer). When an install needs your administrator password, macOS asks with a normal password dialog. The app never stores it.")
-                Text("File ▸ Export Merged List… saves the merged list as Markdown.")
+                Text("File ▸ Export Merged List… saves the merged list. Choose Software Migrator list (JSON) to open it again later, or Markdown for reading and printing.")
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)

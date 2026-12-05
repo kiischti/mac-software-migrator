@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 — 2026-12-05
+
+- Update checker: Software Migrator checks GitHub once a day for a new version and shows a banner. **Software Migrator ▸ Check for Updates…** checks right away. A new version downloads, is verified, and replaces the app with one click (the old version goes to the Trash). Turn the automatic check off in Settings.
+- Export Merged List can save a **Software Migrator list (JSON)** that the app can open again, with every Mac, item and scan date. Markdown is still available for reading and printing.
+- Files the app can't read (such as an exported Markdown list) now get a clear message instead of an empty list.
+- An empty list now says why (for example "Everything here is already on this Mac") and offers **Show All**.
+
 ## 1.1.0 — 2026-12-05
 
 - Hover over an app's name to see a short description of what it does; the description also appears in the inspector. Descriptions come from the Homebrew catalog and the App Store.
