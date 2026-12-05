@@ -222,7 +222,7 @@ Extra dedupe: an `.app` whose hint is a cask token, and a `.brewCask` with the s
 ## 9. Build (`build.sh`)
 
 1. `swift build -c release --arch arm64 --arch x86_64` (product at `.build/apple/Products/Release/SoftwareMigrator`).
-2. Create `dist/Software Migrator.app/Contents/{MacOS,Resources}`, copy the binary, `Resources/*` (script, askpass.sh chmod +x, AppIcon.icns), Info.plist (`CFBundleIdentifier lu.laml.softwaremigrator`, `CFBundleExecutable SoftwareMigrator`, `LSMinimumSystemVersion 13.0`, `CFBundleIconFile AppIcon`, `NSHighResolutionCapable`, version 1.0).
+2. Create `dist/Software Migrator.app/Contents/{MacOS,Resources}`, copy the binary, `Resources/*` (script, askpass.sh chmod +x, AppIcon.icns), Info.plist (`CFBundleIdentifier io.github.kiischti.softwaremigrator`, `CFBundleExecutable SoftwareMigrator`, `LSMinimumSystemVersion 13.0`, `CFBundleIconFile AppIcon`, `NSHighResolutionCapable`, version 1.0).
 3. `codesign --force --deep --sign - "dist/Software Migrator.app"`.
 4. `ditto -c -k --keepParent` → `dist/Software-Migrator.zip`.
 5. Check: `lipo -archs` prints `x86_64 arm64`.

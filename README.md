@@ -127,4 +127,4 @@ The design is described in [PLAN.md](PLAN.md); the macOS design review in [DESIG
 
 ## Licence
 
-GNU General Public License v3.0, see [LICENSE](LICENSE). No warranty: check what you tick before you install it.
+Copyright © 2026 Philippe Kirsch. GNU General Public License v3.0, see [LICENSE](LICENSE). No warranty: check what you tick before you install it.

@@ -11,7 +11,7 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>lu.laml.softwaremigrator</string>
+	<string>io.github.kiischti.softwaremigrator</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -29,7 +29,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright © 2026 laml.lu. Licensed under the GNU GPL v3.</string>
+	<string>Copyright © 2026 Philippe Kirsch. Licensed under the GNU GPL v3.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
