@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0.0 — 2026-12-05
+
+First release.
+
+- `mac-inventory.command`: scanner for any Mac (apps, Homebrew, MacPorts, Mac App Store, Nix, pip/pipx/uv, npm/pnpm/yarn, gems, cargo, Go, editor and browser extensions, system add-ons, fonts, config files). Writes a Markdown report plus Brewfile and MacPorts restore lists.
+- Software Migrator app (macOS 13+, universal Intel + Apple Silicon):
+  - reads and merges inventories from several Macs without duplicates
+  - matches apps to the Homebrew catalog (~7,900 apps) for current versions
+  - installs with Homebrew or direct download, opens the App Store and browser stores, runs package commands
+  - live progress and log, Dock badge, notification when finished in the background
+  - full menu bar with shortcuts, context menus, undo, Settings and Help windows, Dark Mode, VoiceOver labels

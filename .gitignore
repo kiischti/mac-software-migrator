@@ -1,0 +1,7 @@
+.DS_Store
+SoftwareMigrator/.build/
+SoftwareMigrator/.build-core/
+SoftwareMigrator/.build-dist/
+SoftwareMigrator/dist/
+SoftwareMigrator/.swiftpm/
+inventory-*/

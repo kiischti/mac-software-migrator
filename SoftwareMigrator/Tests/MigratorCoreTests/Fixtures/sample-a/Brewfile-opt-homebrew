@@ -1,0 +1,8 @@
+tap "homebrew/cask-fonts"
+# jq: Lightweight JSON processor
+brew "jq"
+brew "wget"
+brew "tree", args: ["HEAD"]
+cask "firefox"
+cask "iterm2"
+mas "Tick Timer", id: 2222222222
