@@ -3,12 +3,14 @@ import Foundation
 public enum Resolver {
 
     public static func resolve(_ items: [InventoryItem], catalog: CatalogProviding?,
-                               snapshot: SystemSnapshot, appStoreIDs: [String: Int]) -> [ResolvedItem] {
-        items.map { resolve($0, catalog: catalog, snapshot: snapshot, appStoreIDs: appStoreIDs) }
+                               snapshot: SystemSnapshot, appStoreIDs: [String: Int],
+                               summaries: [String: String] = [:]) -> [ResolvedItem] {
+        items.map { resolve($0, catalog: catalog, snapshot: snapshot, appStoreIDs: appStoreIDs, summaries: summaries) }
     }
 
     public static func resolve(_ item: InventoryItem, catalog: CatalogProviding?,
-                               snapshot: SystemSnapshot, appStoreIDs: [String: Int]) -> ResolvedItem {
+                               snapshot: SystemSnapshot, appStoreIDs: [String: Int],
+                               summaries: [String: String] = [:]) -> ResolvedItem {
         var r = ResolvedItem(item: item)
         let hasBrew = snapshot.brewPath != nil
 
@@ -124,6 +126,7 @@ public enum Resolver {
         }
 
         r.selectedMethod = 0
+        r.summary = Resolver.summary(for: r, catalog: catalog, summaries: summaries)
         return r
     }
 
@@ -209,5 +212,28 @@ extension InstallMethod {
         case .openURL(let u): return "Open \(u.absoluteString)"
         case .none(let reason): return reason
         }
+    }
+}
+
+extension Resolver {
+    /// Short description: Homebrew catalog first, then App Store summaries (keyed by lowercased name).
+    static func summary(for r: ResolvedItem, catalog: CatalogProviding?, summaries: [String: String]) -> String? {
+        let item = r.item
+        var desc: String?
+        switch item.kind {
+        case .app, .brewCask:
+            var token: String? = item.kind == .brewCask ? item.identifier : nil
+            for m in r.methods where token == nil {
+                if case .brewCask(let t) = m { token = t }
+                if case .directDownload(_, _, let t) = m { token = t }
+            }
+            if let t = token { desc = catalog?.cask(token: t)?.desc }
+        case .brewFormula, .macPort:
+            desc = catalog?.formula(name: item.identifier)?.desc
+        default:
+            break
+        }
+        if let d = desc?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty { return d }
+        return summaries[item.name.lowercased()]
     }
 }

@@ -91,6 +91,7 @@ final class AppModel: ObservableObject {
     // Internals
     private var methodChoice: [String: Int] = [:]
     private var appStoreIDs: [String: Int] = [:]
+    private var appStoreSummaries: [String: String] = [:]
     private var attemptedLookups = Set<String>()
     private var seenKeys = Set<String>()
     private var indexByKey: [String: Int] = [:]
@@ -394,8 +395,8 @@ final class AppModel: ObservableObject {
     private func lookupAppStoreIDs() async {
         var names: [String] = []
         for item in merged {
-            let needs = (item.kind == .masApp && Int(item.hint ?? "") == nil)
-                || (item.kind == .app && item.hint == "Apple")
+            // App Store apps are looked up even when their ID is known, to get a description.
+            let needs = item.kind == .masApp || (item.kind == .app && item.hint == "Apple")
             let key = item.name.lowercased()
             if needs, !attemptedLookups.contains(key) {
                 attemptedLookups.insert(key)
@@ -404,18 +405,21 @@ final class AppModel: ObservableObject {
         }
         guard !names.isEmpty else { return }
         let lookup = appStoreLookup
-        let found: [(String, Int)] = await withTaskGroup(of: (String, Int)?.self) { group in
+        let found: [(String, AppStoreHit)] = await withTaskGroup(of: (String, AppStoreHit)?.self) { group in
             for n in names {
                 group.addTask {
-                    guard let r = await lookup.lookup(name: n) else { return nil }
-                    return (n.lowercased(), r.id)
+                    guard let r = await lookup.details(name: n) else { return nil }
+                    return (n.lowercased(), r)
                 }
             }
-            var out: [(String, Int)] = []
+            var out: [(String, AppStoreHit)] = []
             for await r in group { if let r = r { out.append(r) } }
             return out
         }
-        for (k, id) in found { appStoreIDs[k] = id }
+        for (k, hit) in found {
+            appStoreIDs[k] = hit.id
+            if let s = hit.summary { appStoreSummaries[k] = s }
+        }
     }
 
     /// Re-run the resolver with what is currently known, keeping ticks and chosen methods.
@@ -424,7 +428,8 @@ final class AppModel: ObservableObject {
             resolved = []; indexByKey = [:]; stats = [:]
             return
         }
-        var res = Resolver.resolve(merged, catalog: catalog, snapshot: snap, appStoreIDs: appStoreIDs)
+        var res = Resolver.resolve(merged, catalog: catalog, snapshot: snap,
+                                   appStoreIDs: appStoreIDs, summaries: appStoreSummaries)
         let direct = Pref.preferDirect
         for i in res.indices {
             if let c = methodChoice[res[i].id], res[i].methods.indices.contains(c) { res[i].selectedMethod = c }

@@ -7,7 +7,7 @@ Moving to a new Mac from one or more old ones? **Mac Software Migrator** makes a
 - **Scanner** (`mac-inventory.command`): runs on any old Mac, no install needed. It lists apps, Homebrew, MacPorts, Mac App Store apps, Python/Node/Rust/Ruby packages, editor and browser extensions, plug-ins, fonts and more, in a readable Markdown report.
 - **App** (Software Migrator): a native Mac app for Intel and Apple Silicon (macOS 13 or later). Drop the reports from your old Macs on it, tick what you want, click **Install**. It uses Homebrew (or direct downloads) for apps, opens the App Store for App Store apps, and shows live progress.
 
-**[Download version 1.0](https://github.com/kiischti/mac-software-migrator/releases/latest)**
+**[Download version 1.1](https://github.com/kiischti/mac-software-migrator/releases/latest)**
 
 <details><summary>Dark Mode</summary>
 
@@ -119,7 +119,7 @@ Right-click any row, category or Mac in the sidebar for the same actions.
 
 ```bash
 cd SoftwareMigrator
-swift test        # 47 unit tests for parsing, merging, resolving and installing
+swift test        # 50 unit tests for parsing, merging, resolving and installing
 ./build.sh        # universal (Intel + Apple Silicon) app and zip in dist/
 ```
 

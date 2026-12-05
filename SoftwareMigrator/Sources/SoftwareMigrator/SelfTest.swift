@@ -56,6 +56,9 @@ enum SelfTest {
         for r in resolved { methods[r.methodLabel, default: 0] += 1 }
         for (k, v) in methods.sorted(by: { $0.value > $1.value }) { print("  \(k): \(v)") }
         print("Default ticked: \(resolved.filter(Resolver.defaultSelected).count)")
+        let apps = resolved.filter { $0.item.kind == .app || $0.item.kind == .brewCask }
+        print("Descriptions: \(resolved.filter { $0.summary != nil }.count) items; apps \(apps.filter { $0.summary != nil }.count)/\(apps.count) (App Store descriptions are fetched in the app only)")
+        for r in apps.filter({ $0.summary != nil }).prefix(6) { print("  \(r.item.name): \(r.summary!)") }
 
         // Sample rows: well-known apps first, then an even spread.
         let wanted = ["firefox", "visual studio code", "google chrome", "slack", "vlc", "safari", "pages"]

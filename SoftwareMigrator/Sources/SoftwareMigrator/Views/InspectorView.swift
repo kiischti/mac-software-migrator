@@ -22,7 +22,13 @@ struct InspectorView: View {
         let item = r.item
         let cask = model.caskInfo(for: r)
         VStack(alignment: .leading, spacing: 16) {
-            Text(item.name).font(.title2.weight(.semibold)).textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.name).font(.title2.weight(.semibold)).textSelection(.enabled)
+                if let summary = r.summary {
+                    Text(summary).foregroundStyle(.secondary).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             VStack(alignment: .leading, spacing: 6) {
                 field("Kind", item.kind.rawValue)
                 field("Identifier", item.identifier)

@@ -105,14 +105,17 @@ public struct ResolvedItem: Identifiable, Hashable {
     public var selectedMethod: Int
     public var installed: InstalledState
     public var latestVersion: String?
+    /// One-line description of what the software does (Homebrew catalog or App Store), if known.
+    public var summary: String?
 
     public init(item: InventoryItem, methods: [InstallMethod] = [], selectedMethod: Int = 0,
-                installed: InstalledState = .unknown, latestVersion: String? = nil) {
+                installed: InstalledState = .unknown, latestVersion: String? = nil, summary: String? = nil) {
         self.item = item
         self.methods = methods
         self.selectedMethod = selectedMethod
         self.installed = installed
         self.latestVersion = latestVersion
+        self.summary = summary
     }
 }
 

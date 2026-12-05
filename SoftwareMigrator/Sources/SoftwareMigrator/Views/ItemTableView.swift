@@ -113,6 +113,10 @@ private struct NameCell: View {
                 Text(s).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .help(r.summary ?? "")                       // hover tooltip: what the software does
+        .accessibilityHint(r.summary ?? "")
     }
 }
 

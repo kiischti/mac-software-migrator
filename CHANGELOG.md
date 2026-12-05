@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 — 2026-12-05
+
+- Hover over an app's name to see a short description of what it does; the description also appears in the inspector. Descriptions come from the Homebrew catalog and the App Store.
+
 ## 1.0.0 — 2026-12-05
 
 First release.

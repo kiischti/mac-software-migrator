@@ -156,3 +156,29 @@ final class ResolverTests: XCTestCase {
         XCTAssertTrue(resolved.allSatisfy { !$0.methods.isEmpty })
     }
 }
+
+final class SummaryTests: XCTestCase {
+    func testFirstSentence() {
+        XCTAssertEqual(AppStoreLookup.firstSentence("Fast notes. Sync everywhere."), "Fast notes.")
+        XCTAssertEqual(AppStoreLookup.firstSentence("Line one\nLine two"), "Line one")
+        XCTAssertNil(AppStoreLookup.firstSentence("   "))
+        let long = String(repeating: "a", count: 300)
+        XCTAssertEqual(AppStoreLookup.firstSentence(long)?.count, 200)
+    }
+
+    func testAppStoreSummaryPicked() {
+        let json = #"{"results":[{"trackId":7,"trackName":"Tick Timer","description":"A tiny timer. More text."}]}"#
+        let hit = AppStoreLookup.pickHit(from: Data(json.utf8), term: "Tick Timer")
+        XCTAssertEqual(hit?.id, 7)
+        XCTAssertEqual(hit?.summary, "A tiny timer.")
+    }
+
+    func testSummaryFallsBackToAppStoreMap() {
+        let item = InventoryItem(key: InventoryItem.makeKey(kind: .masApp, identifier: "Tick Timer", host: nil),
+                                 kind: .masApp, name: "Tick Timer", identifier: "Tick Timer", host: nil,
+                                 hint: "Mac App Store", sightings: [Sighting(machine: "A", version: "1", detail: nil)])
+        let r = Resolver.resolve(item, catalog: nil, snapshot: SystemSnapshot(), appStoreIDs: [:],
+                                 summaries: ["tick timer": "A tiny timer."])
+        XCTAssertEqual(r.summary, "A tiny timer.")
+    }
+}
