@@ -17,19 +17,25 @@ public actor AppStoreLookup {
 
     public init(session: URLSession = .shared) { self.session = session }
 
+    /// Key for the ID and description of an item. An iPhone/iPad app may share its name with a different Mac app.
+    public static func key(for item: InventoryItem) -> String {
+        (item.kind == .iosApp ? "ios:" : "") + item.name.lowercased()
+    }
+
     public func lookup(name: String) async -> (id: Int, name: String)? {
         guard let h = await details(name: name) else { return nil }
         return (h.id, h.name)
     }
 
     /// Like `lookup`, but also returns a short description.
-    public func details(name: String) async -> AppStoreHit? {
-        let key = name.lowercased()
+    public func details(name: String, iOS: Bool = false) async -> AppStoreHit? {
+        let key = (iOS ? "ios:" : "") + name.lowercased()
         if let cached = cache[key] { return cached }
         await acquire()
         defer { release() }
         if let cached = cache[key] { return cached }   // filled while waiting
-        let result = await fetch(name)
+        var result = await fetch(name, entity: iOS ? "software" : "macSoftware")
+        if iOS, result == nil { result = await fetch(name, entity: "iPadSoftware") }   // iPad-only apps
         cache[key] = .some(result)
         return result
     }
@@ -43,10 +49,10 @@ public actor AppStoreLookup {
         if waiters.isEmpty { running -= 1 } else { waiters.removeFirst().resume() }
     }
 
-    private func fetch(_ name: String) async -> AppStoreHit? {
+    private func fetch(_ name: String, entity: String) async -> AppStoreHit? {
         var comps = URLComponents(string: "https://itunes.apple.com/search")!
         comps.queryItems = [URLQueryItem(name: "term", value: name),
-                            URLQueryItem(name: "entity", value: "macSoftware"),
+                            URLQueryItem(name: "entity", value: entity),
                             URLQueryItem(name: "limit", value: "5")]
         guard let url = comps.url else { return nil }
         guard let (data, _) = try? await session.data(from: url) else { return nil }

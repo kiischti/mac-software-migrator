@@ -63,10 +63,10 @@ public enum Resolver {
                 r.installed = .notInstalled
             }
 
-        case .masApp:
+        case .masApp, .iosApp:
             var id: Int?
             if let h = item.hint, let n = Int(h) { id = n }
-            if id == nil { id = appStoreIDs[item.name.lowercased()] }
+            if id == nil { id = appStoreIDs[AppStoreLookup.key(for: item)] }
             r.methods = [.appStore(id: id, searchTerm: item.name)]
             if let v = snapshot.installedApps[item.name.lowercased()] {
                 r.installed = .installed(version: v)
@@ -238,6 +238,6 @@ extension Resolver {
             break
         }
         if let d = desc?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty { return d }
-        return summaries[item.name.lowercased()]
+        return summaries[AppStoreLookup.key(for: item)]
     }
 }

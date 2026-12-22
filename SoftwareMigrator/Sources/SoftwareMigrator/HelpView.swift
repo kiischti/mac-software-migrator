@@ -6,6 +6,7 @@ struct HelpView: View {
         "Copy the inventory-… folders to the new Mac and drop them on the app window (or File ▸ Open Inventory…).",
         "Each item appears once. Found on shows which old Macs had it; Status shows if it is already on this Mac.",
         "Tick what you want. Apps, Homebrew and App Store items that are missing are ticked for you. Pick another source in Install via if you like (Homebrew cask, Download installer, App Store, Open web page).",
+        "Remove what you no longer need: select it and press Delete (Edit ▸ Undo brings it back). In All items or a category it goes from every Mac; with one Mac selected, only from that one. The inventory files don't change, so export the list (JSON) to keep your changes.",
         "Choose Items ▸ Install Ticked Items… You will see what will happen first, then live progress and a log.",
     ]
 
@@ -14,6 +15,7 @@ struct HelpView: View {
         ("Homebrew formulae and taps", "brew install / brew tap"),
         ("MacPorts ports", "sudo port install if MacPorts is installed, otherwise the Homebrew formula with the same name"),
         ("App Store apps", "The App Store page opens; click Get"),
+        ("iPhone and iPad apps", "The App Store page opens; click Get. They only run on Macs with Apple silicon"),
         ("Python, Node, Rust, Ruby packages; VS Code extensions", "The matching command (pipx, npm -g, cargo, gem, code --install-extension)"),
         ("Browser extensions", "The store page opens"),
         ("Email accounts", "IMAP and POP accounts go into a setup profile (macOS asks for each password when you install it). Google, iCloud and Microsoft accounts: Open Internet Accounts. Passwords are never copied"),

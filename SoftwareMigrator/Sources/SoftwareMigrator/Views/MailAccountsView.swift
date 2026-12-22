@@ -94,7 +94,11 @@ struct MailAccountsView: View {
             }
             Divider()
             Button("Open Internet Accounts") { model.openInternetAccounts() }
+            Divider()
+            Button("Remove from List") { model.removeItems(keys, machine: nil) }
+                .disabled(items.isEmpty || model.isBusy)
         }
+        .onDeleteCommand { model.removeItems(selection.intersection(accounts.map(\.id)), machine: nil) }
     }
 
     private var bottomBar: some View {

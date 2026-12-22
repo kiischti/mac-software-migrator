@@ -29,16 +29,37 @@ final class ParserTests: XCTestCase {
 
     func testAppsCountAndKinds() {
         XCTAssertEqual(a.count(.app), 5)
-        XCTAssertEqual(a.count(.masApp), 3)
+        XCTAssertEqual(a.count(.masApp), 2)
+        XCTAssertEqual(a.count(.iosApp), 2)
         XCTAssertEqual(a.item(.app, "Firefox")?.hint, "firefox")
         XCTAssertEqual(a.item(.app, "Xcode Helper")?.hint, "Apple")
         XCTAssertEqual(a.item(.masApp, "Sketchbook")?.hint, "Mac App Store")
-        XCTAssertEqual(a.item(.masApp, "Mirror Pad")?.hint, "Mac App Store")
         XCTAssertEqual(a.item(.app, "Acme Notes")?.sightings.first?.version, "3.2.1")
         XCTAssertNil(a.item(.app, "Unknown Tool")?.sightings.first?.version, "'?' means no version")
         XCTAssertEqual(a.item(.app, "Acme Notes")?.sightings.first?.machine, "Alpha")
         // MAS list block under "Mac App Store apps" is skipped, no duplicates
         XCTAssertEqual(a.items.filter { $0.name == "Sketchbook" }.count, 1)
+    }
+
+    func testIOSAppsHaveTheirOwnCategory() {
+        let pad = a.item(.iosApp, "Mirror Pad")
+        XCTAssertEqual(pad?.category, .iosApps)
+        XCTAssertEqual(pad?.sightings.first?.version, "1.0")
+        let mixer = a.item(.iosApp, "Mixer Remote")
+        XCTAssertNotNil(mixer)
+        XCTAssertNil(mixer?.sightings.first?.version, "older scanners wrote PlistBuddy's error as the version")
+    }
+
+    func testTidyIOSAppsRepairsOldListsAndFoldsMasTwin() {
+        let old = InventoryItem(kind: .masApp, name: "Mixer", identifier: "Mixer", hint: "Mac App Store", sightings: [
+            Sighting(machine: "A", version: "File Doesn't Exist, Will Create: /x", detail: "App Store (iPhone/iPad app) — /Applications")])
+        XCTAssertEqual(InventoryParser.tidyIOSApps([old]).map(\.key), ["iosApp:mixer"])
+        let ios = InventoryItem(kind: .iosApp, name: "Mixer", identifier: "Mixer", sightings: [Sighting(machine: "A")])
+        let mas = InventoryItem(kind: .masApp, name: "Mixer", identifier: "Mixer", hint: "42", sightings: [Sighting(machine: "A", version: "2.0")])
+        let folded = InventoryParser.tidyIOSApps([mas, ios])
+        XCTAssertEqual(folded.map(\.key), ["iosApp:mixer"])
+        XCTAssertEqual(folded.first?.hint, "42")
+        XCTAssertEqual(folded.first?.sightings.first?.version, "2.0")
     }
 
     func testEscapedPipe() {

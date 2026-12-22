@@ -1,13 +1,13 @@
 import Foundation
 
 public enum ItemKind: String, Codable, CaseIterable, Hashable {
-    case app, brewFormula, brewCask, brewTap, macPort, masApp,
+    case app, brewFormula, brewCask, brewTap, macPort, masApp, iosApp,
          pip, pipx, npm, cargo, gem, editorExtension, browserExtension, reference, mailAccount
 }
 
 public enum Category: String, CaseIterable, Identifiable {   // sidebar groups
     case apps = "Applications", homebrew = "Homebrew", macports = "MacPorts",
-         appStore = "App Store", languages = "Language packages",
+         appStore = "App Store", iosApps = "iPhone & iPad apps", languages = "Language packages",
          editors = "Editor extensions", browsers = "Browser extensions", email = "Email accounts",
          reference = "Reference only"
     public var id: String { rawValue }
@@ -53,6 +53,7 @@ public struct InventoryItem: Identifiable, Codable, Hashable {
         switch kind {
         case .app, .brewCask: return .apps
         case .masApp: return .appStore
+        case .iosApp: return .iosApps
         case .brewFormula, .brewTap: return .homebrew
         case .macPort: return .macports
         case .pip, .pipx, .npm, .cargo, .gem: return .languages

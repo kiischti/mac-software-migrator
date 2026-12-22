@@ -74,7 +74,7 @@ public enum ItemKind: String, Codable, CaseIterable, Hashable {
 
 public enum Category: String, CaseIterable, Identifiable {   // sidebar groups
   case apps = "Applications", homebrew = "Homebrew", macports = "MacPorts",
-       appStore = "App Store", languages = "Language packages",
+       appStore = "App Store", iosApps = "iPhone & iPad apps", languages = "Language packages",
        editors = "Editor extensions", browsers = "Browser extensions", reference = "Reference only"
   public var id: String { rawValue }
 }
@@ -137,7 +137,7 @@ Input: a folder (find `inventory.md` inside, or one level down) or an `.md` file
 - Machine: first line `# Software inventory — <machine>`. Generated: line starting `Generated `.
 - Track the current `## ` and `### ` headings. Code blocks are fenced with ```` ```text ```` … ```` ``` ````, and may be wrapped in `<details>` (ignore `<details>`, `</details>`, `<summary>` lines).
 - **Apps table** under `## Applications`, header `| App | Version | Source | Folder |`. Unescape `\|`. Kind:
-  - Source `Mac App Store` or `App Store (iPhone/iPad app)` → `.masApp` (identifier = app name, hint "Mac App Store")
+  - Source `Mac App Store` → `.masApp` (identifier = app name, hint "Mac App Store"); `App Store (iPhone/iPad app)` → `.iosApp`
   - Source `Homebrew cask \`tok\`` → `.app` with hint = `tok`
   - Source `Apple` → `.app`, hint "Apple"
   - else `.app`. Identifier = app name.

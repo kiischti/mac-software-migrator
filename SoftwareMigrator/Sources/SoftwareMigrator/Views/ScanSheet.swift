@@ -15,6 +15,7 @@ struct ScanSheet: View {
                 Spacer()
                 if model.scanRunning {
                     Button("Cancel") { model.cancelScan() }
+                        .keyboardShortcut(.cancelAction)
                 } else {
                     Button("Close") { model.scanSheetShown = false }
                         .keyboardShortcut(.defaultAction)

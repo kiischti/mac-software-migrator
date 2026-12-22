@@ -86,6 +86,8 @@ final class ResolverTests: XCTestCase {
         XCTAssertEqual(m.methods, [.appStore(id: 42, searchTerm: "Sketchbook")])
         let m2 = resolve(InventoryItem(kind: .masApp, name: "Tick", identifier: "Tick", hint: "777"))
         XCTAssertEqual(m2.methods, [.appStore(id: 777, searchTerm: "Tick")])
+        let pad = resolve(InventoryItem(kind: .iosApp, name: "Tick", identifier: "Tick"), ids: ["tick": 1, "ios:tick": 2])
+        XCTAssertEqual(pad.methods, [.appStore(id: 2, searchTerm: "Tick")], "not the Mac app of the same name")
     }
 
     func testCaskWithoutURLAndInstalledByToken() {

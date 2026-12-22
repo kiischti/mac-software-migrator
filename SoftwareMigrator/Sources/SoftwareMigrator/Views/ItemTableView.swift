@@ -39,6 +39,7 @@ struct ItemTableView: View {
             model.showInspectorFor(keys)
         }
         .spaceTogglesTick(model)
+        .onDeleteCommand { model.removeSelectedItems() }
         .overlay {
             if items.isEmpty {
                 if let t = model.loadingText {
@@ -73,6 +74,9 @@ extension ItemTableView {
             }
             Divider()
             Button("Show Inspector") { model.showInspectorFor(keys) }
+            Divider()
+            Button(model.removeItemsTitle) { model.removeItems(keys, machine: model.removalMachine) }
+                .disabled(model.isBusy)
         }
     }
 }

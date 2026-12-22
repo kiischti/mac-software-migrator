@@ -40,13 +40,14 @@ Generated 2026-01-15 09:30 on macOS 14.5 by `mac-inventory`.
 | Mac App Store | 2 |
 | Homebrew cask | 1 |
 | Apple | 1 |
-| App Store (iPhone/iPad app) | 1 |
+| App Store (iPhone/iPad app) | 2 |
 
 | App | Version | Source | Folder |
 |---|---|---|---|
 | Acme Notes | 3.2.1 | Manual / other | /Applications |
 | Firefox | 120.0 | Homebrew cask `firefox` | /Applications |
 | Mirror Pad | 1.0 | App Store (iPhone/iPad app) | /Applications |
+| Mixer Remote | File Doesn't Exist, Will Create: /Applications/Mixer Remote.app/Contents/Info.plist | App Store (iPhone/iPad app) | /Applications |
 | Odd \| Name | 2.0 | Manual / other | /Applications |
 | Sketchbook | 5.4 | Mac App Store | /Applications |
 | Tick Timer | 2.1 | Mac App Store | /Applications |

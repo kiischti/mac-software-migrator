@@ -38,6 +38,21 @@ public enum Merger {
         }
     }
 
+    /// Takes the merged items `keys` out of the inventories; with `machine`, only out of that Mac's.
+    public static func remove(_ keys: Set<String>, from inventories: [Inventory], machine: String? = nil) -> [Inventory] {
+        inventories.map { inv in
+            guard machine == nil || inv.machine == machine else { return inv }
+            var inv = inv
+            inv.items.removeAll { item in
+                if keys.contains(item.key) { return true }
+                // An app that `merge` folded into its cask goes with the cask.
+                guard item.kind == .app, let tok = item.hint, !tok.isEmpty else { return false }
+                return keys.contains(InventoryItem.makeKey(kind: .brewCask, identifier: tok, host: nil))
+            }
+            return inv
+        }
+    }
+
     private static func absorb(_ other: InventoryItem, into item: inout InventoryItem) {
         if item.mail == nil { item.mail = other.mail }
         if item.hint == nil {

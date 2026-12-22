@@ -32,7 +32,11 @@ public enum InventoryParser {
     public static func parseAll(url: URL) throws -> [Inventory] {
         if url.pathExtension.lowercased() == "json" {
             guard let data = try? Data(contentsOf: url) else { throw InventoryParseError.unreadable(url) }
-            let invs = try ListFile.decode(data, source: url).inventories(source: url)
+            let invs = try ListFile.decode(data, source: url).inventories(source: url).map { inv in
+                var inv = inv
+                inv.items = tidyIOSApps(inv.items)   // lists saved before 1.4
+                return inv
+            }
             guard !invs.isEmpty else { throw InventoryParseError.noItems(url) }
             return invs
         }
@@ -148,7 +152,38 @@ public enum InventoryParser {
         }
 
         if let dir = sidecarDirectory { readSidecars(in: dir, into: &col) }
-        return Inventory(machine: machine, generated: generated, sourceURL: sourceURL, items: col.items)
+        return Inventory(machine: machine, generated: generated, sourceURL: sourceURL, items: tidyIOSApps(col.items))
+    }
+
+    // MARK: iPhone and iPad apps
+
+    /// Source written by the scanner for iPhone/iPad apps.
+    static let iosSource = "App Store (iPhone/iPad app)"
+
+    /// Repairs older reports and lists: gives iPhone/iPad apps their own kind, drops the "File Doesn't Exist…"
+    /// text that older scanners wrote as version, and folds in the same app from `mas list` or a Brewfile.
+    static func tidyIOSApps(_ items: [InventoryItem]) -> [InventoryItem] {
+        var out = items.map { item -> InventoryItem in
+            var it = item
+            for i in it.sightings.indices where it.sightings[i].version?.hasPrefix("File Doesn't Exist") == true {
+                it.sightings[i].version = nil
+            }
+            if it.kind == .masApp, it.sightings.contains(where: { $0.detail?.hasPrefix(iosSource) == true }) {
+                it.kind = .iosApp
+                it.key = InventoryItem.makeKey(kind: .iosApp, identifier: it.identifier, host: it.host)
+            }
+            return it
+        }
+        for twin in out where twin.kind == .masApp {
+            guard let i = out.firstIndex(where: { $0.kind == .iosApp && $0.name.lowercased() == twin.name.lowercased() })
+            else { continue }
+            if isNumeric(twin.hint) { out[i].hint = twin.hint }
+            if out[i].sightings.first?.version == nil, !out[i].sightings.isEmpty {
+                out[i].sightings[0].version = twin.sightings.first?.version
+            }
+            out.removeAll { $0.key == twin.key }
+        }
+        return out
     }
 
     // MARK: Collector (dedupes items inside one report)
@@ -229,7 +264,9 @@ public enum InventoryParser {
         let detail = folder.isEmpty ? source : "\(source) — \(folder)"
         var kind = ItemKind.app
         var hint: String?
-        if source == "Mac App Store" || source.hasPrefix("App Store") {
+        if source.hasPrefix(iosSource) {
+            kind = .iosApp
+        } else if source == "Mac App Store" || source.hasPrefix("App Store") {
             kind = .masApp; hint = "Mac App Store"
         } else if source.hasPrefix("Homebrew cask") {
             if let a = source.firstIndex(of: "`"), let b = source.lastIndex(of: "`"), a < b {

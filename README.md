@@ -7,7 +7,7 @@ Moving to a new Mac from one or more old ones? **Mac Software Migrator** makes a
 - **Scanner** (`mac-inventory.command`): runs on any old Mac, no install needed. It lists apps, Homebrew, MacPorts, Mac App Store apps, Python/Node/Rust/Ruby packages, editor and browser extensions, plug-ins, fonts and more, in a readable Markdown report.
 - **App** (Software Migrator): a native Mac app for Intel and Apple Silicon (macOS 13 or later). Drop the reports from your old Macs on it, tick what you want, click **Install**. It uses Homebrew (or direct downloads) for apps, opens the App Store for App Store apps, and shows live progress.
 
-**[Download version 1.3](https://github.com/kiischti/mac-software-migrator/releases/latest)**
+**[Download version 1.4](https://github.com/kiischti/mac-software-migrator/releases/latest)**
 
 <details><summary>Dark Mode</summary>
 
@@ -78,9 +78,10 @@ The app checks GitHub for new versions once a day and offers to download and ins
 1. Run `mac-inventory.command` on each old Mac (or, from the app: **File ▸ Save Scanner Script…**).
 2. Copy the `inventory-…` folders to the new Mac and drop them on the app window (or **File ▸ Open Inventory…**).
 3. Each item appears once. **Found on** shows which old Macs had it; **Status** shows if it's already on this Mac.
-4. Tick what you want. Apps, Homebrew and App Store items that are missing are ticked for you.
+4. Remove what you no longer need: select it and press Delete. The inventory files stay unchanged; export the list as JSON to keep the result.
+5. Tick what you want. Apps, Homebrew and App Store items that are missing are ticked for you.
    Pick another source in **Install via** if you like (Homebrew cask, Download installer, App Store, Open web page).
-5. Click **Install**. You'll see what will happen first, then live progress and a log.
+6. Click **Install**. You'll see what will happen first, then live progress and a log.
 
 How things get installed:
 
@@ -90,6 +91,7 @@ How things get installed:
 | Homebrew formulae and taps | `brew install` / `brew tap` |
 | MacPorts ports | `sudo port install` if MacPorts is installed, otherwise the Homebrew formula with the same name |
 | App Store apps | The App Store page opens; click **Get** |
+| iPhone and iPad apps | The App Store page opens; click **Get** (Apple silicon Macs only) |
 | Python, Node, Rust, Ruby packages; VS Code extensions | The matching command (`pipx`, `npm -g`, `cargo`, `gem`, `code --install-extension`) |
 | Browser extensions | The store page opens |
 | Fonts, plug-ins, drivers, … | Listed for reference only |
@@ -119,6 +121,7 @@ The **Email accounts** section lists the mail accounts found on the old Macs. Pa
 | Show inspector | ⌥⌘I |
 | Show sidebar | ⌃⌘S |
 | Open web page / copy install command | ⌘L / ⇧⌘C |
+| Remove selected items (undo with ⌘Z) | Delete or ⌥⌘⌫ |
 | Remove selected inventory (undo with ⌘Z) | Delete or ⌘⌫ |
 | Export merged list | ⌘E |
 | Refresh | ⌘R |

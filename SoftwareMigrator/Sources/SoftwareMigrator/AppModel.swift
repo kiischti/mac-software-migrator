@@ -340,6 +340,42 @@ final class AppModel: ObservableObject {
         return nil
     }
 
+    /// The Mac whose items are shown; removing items there leaves the other Macs' inventories alone.
+    var removalMachine: String? {
+        if case .machine(let m) = sidebarSelection { return m }
+        return nil
+    }
+
+    var removeItemsTitle: String { removalMachine.map { "Remove from \u{201C}\($0)\u{201D}" } ?? "Remove from List" }
+
+    /// Selected rows that are on screen, so a hidden selection is never removed.
+    var removableSelection: Set<String> {
+        selection.isEmpty || isBusy ? [] : selection.intersection(visibleItems.map(\.id))
+    }
+
+    func removeSelectedItems() { removeItems(removableSelection, machine: removalMachine) }
+
+    /// Takes items out of the loaded inventories (with undo). The files on disk stay as they are.
+    func removeItems(_ keys: Set<String>, machine: String?) {
+        guard !keys.isEmpty, !isBusy else { return }
+        let before = Dictionary(inventories.map { ($0.sourceURL, $0.items) }, uniquingKeysWith: { a, _ in a })
+        let oldTicked = ticked.intersection(keys), oldMail = mailInProfile.intersection(keys)
+        inventories = Merger.remove(keys, from: inventories, machine: machine)
+        rebuild()
+        if let um = activeUndoManager {
+            um.registerUndo(withTarget: self) { m in
+                for i in m.inventories.indices {
+                    if let items = before[m.inventories[i].sourceURL] { m.inventories[i].items = items }
+                }
+                m.rebuild()
+                m.ticked = m.ticked.subtracting(keys).union(oldTicked)
+                m.mailInProfile = m.mailInProfile.subtracting(keys).union(oldMail)
+                m.activeUndoManager?.registerUndo(withTarget: m) { $0.removeItems(keys, machine: machine) }
+            }
+            if !um.isUndoing && !um.isRedoing { um.setActionName(keys.count == 1 ? "Remove Item" : "Remove Items") }
+        }
+    }
+
     private func rebuild() {
         merged = Merger.merge(inventories)
         reresolve()
@@ -406,23 +442,23 @@ final class AppModel: ObservableObject {
     }
 
     private func lookupAppStoreIDs() async {
-        var names: [String] = []
+        var wanted: [InventoryItem] = []
         for item in merged {
             // App Store apps are looked up even when their ID is known, to get a description.
-            let needs = item.kind == .masApp || (item.kind == .app && item.hint == "Apple")
-            let key = item.name.lowercased()
+            let needs = item.kind == .masApp || item.kind == .iosApp || (item.kind == .app && item.hint == "Apple")
+            let key = AppStoreLookup.key(for: item)
             if needs, !attemptedLookups.contains(key) {
                 attemptedLookups.insert(key)
-                names.append(item.name)
+                wanted.append(item)
             }
         }
-        guard !names.isEmpty else { return }
+        guard !wanted.isEmpty else { return }
         let lookup = appStoreLookup
         let found: [(String, AppStoreHit)] = await withTaskGroup(of: (String, AppStoreHit)?.self) { group in
-            for n in names {
+            for item in wanted {
                 group.addTask {
-                    guard let r = await lookup.details(name: n) else { return nil }
-                    return (n.lowercased(), r)
+                    guard let r = await lookup.details(name: item.name, iOS: item.kind == .iosApp) else { return nil }
+                    return (AppStoreLookup.key(for: item), r)
                 }
             }
             var out: [(String, AppStoreHit)] = []
@@ -899,6 +935,7 @@ extension Category {
         case .homebrew: return "mug"
         case .macports: return "shippingbox"
         case .appStore: return "bag"
+        case .iosApps: return "ipad"
         case .languages: return "chevron.left.forwardslash.chevron.right"
         case .editors: return "curlybraces"
         case .browsers: return "globe"

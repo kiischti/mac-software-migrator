@@ -43,6 +43,10 @@ struct AppCommands: Commands {
                 .keyboardShortcut("a", modifiers: [.command, .option])
             Button("Untick All in View") { model.selectNoneInView() }
                 .keyboardShortcut("a", modifiers: [.command, .option, .shift])
+            Divider()
+            Button("Remove Selected Items") { model.removeSelectedItems() }
+                .keyboardShortcut(.delete, modifiers: [.command, .option])
+                .disabled(model.removableSelection.isEmpty)
         }
 
         // View

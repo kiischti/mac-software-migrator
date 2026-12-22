@@ -13,7 +13,7 @@ struct InstallSheet: View {
                 InstallProgressView(installer: inst, showLog: $showLog)
             }
         }
-        .frame(width: 640, height: 520)
+        .frame(width: 720, height: 540)
         .interactiveDismissDisabled(model.installPhase == .running)
     }
 
@@ -83,12 +83,25 @@ private struct InstallProgressView: View {
                     Text(r.item.name)
                     Spacer()
                     Text(statusText(installer.statuses[r.id])).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .help(statusText(installer.statuses[r.id]))
                 }
             }
             .frame(minHeight: 120)
-            DisclosureGroup("Log", isExpanded: $showLog) {
+            // Not a DisclosureGroup: it gives the log its full height, which pushes the button out of the sheet.
+            HStack {
+                Button { showLog.toggle() } label: {
+                    Label(showLog ? "Hide Log" : "Show Log", systemImage: showLog ? "chevron.down" : "chevron.right")
+                }
+                .buttonStyle(.borderless)
+                Spacer()
+                Button("Copy Log") { model.copyToPasteboard(installer.log) }
+                    .controlSize(.small)
+                    .disabled(installer.log.isEmpty)
+            }
+            if showLog {
                 LogView(text: installer.log)
-                    .frame(minHeight: 140)
+                    .frame(minHeight: 140, maxHeight: .infinity)
             }
             HStack {
                 if model.postInstallRefreshing { Text("Re-checking this Mac…").font(.caption).foregroundStyle(.secondary) }
@@ -97,7 +110,7 @@ private struct InstallProgressView: View {
                     Button("Cancel Install") { model.cancelInstall() }
                         .keyboardShortcut(.cancelAction)
                 } else {
-                    Button("Done") { model.finishInstallSheet() }
+                    Button("Close") { model.finishInstallSheet() }
                         .keyboardShortcut(.defaultAction)
                         .disabled(model.postInstallRefreshing)
                         .background {
@@ -168,6 +181,7 @@ struct LogView: View {
                 .padding(8)
             }
             .background(Color.black.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+            .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             .onChange(of: text) { _ in proxy.scrollTo("bottom", anchor: .bottom) }
         }
     }

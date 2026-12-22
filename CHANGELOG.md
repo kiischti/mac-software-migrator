@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 — 2026-12-22
+
+- **iPhone & iPad apps** have their own category, with App Store links and descriptions that match the iOS app.
+- Fixed: the scanner wrote "File Doesn't Exist, Will Create: …" as the version of iPhone and iPad apps. It now reads the real version. The app also cleans up reports and lists made earlier, but only a new scan can fill in the missing version.
+- Fixed: during and after an install, a long log pushed the title, the item list and the **Done** button out of the window. The log now scrolls in its own area and the button, now called **Close**, always stays visible. New **Copy Log** button.
+- **Remove items you don't need**: select them and press Delete, or right-click ▸ **Remove from List**. With a Mac selected in the sidebar, they go from that Mac only. Undo with ⌘Z. The inventory files stay unchanged; export the list as JSON to keep the result.
+
 ## 1.3.0 — 2026-12-05
 
 - **Email accounts.** The scanner now lists mail accounts from Apple Mail, Thunderbird, Vivaldi Mail and (best effort) Outlook: account name, address, type and server settings, never passwords. Apple Mail accounts need Full Disk Access for Terminal; without it the report explains how to turn it on.

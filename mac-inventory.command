@@ -504,6 +504,9 @@ for b in $BREWS; do
   echo >>"$CASKMAP"
 done
 
+# plist_get KEY FILE — PlistBuddy prints "File Doesn't Exist…" on stdout, so check for the file first.
+plist_get() { [ -f "$2" ] && /usr/libexec/PlistBuddy -c "Print :$1" "$2" 2>/dev/null; }
+
 APPS="$TMP/apps.tsv"; : >"$APPS"
 for d in /Applications "$HOME/Applications"; do
   [ -d "$d" ] || continue
@@ -511,9 +514,11 @@ for d in /Applications "$HOME/Applications"; do
 done | while IFS= read -r app; do
   base="$(basename "$app")"; name="${base%.app}"
   plist="$app/Contents/Info.plist"
-  ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null)"
-  [ -z "$ver" ] && ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" 2>/dev/null)"
-  bid="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" 2>/dev/null)"
+  # iPhone/iPad apps have no Contents folder; the real app sits inside Wrapper/.
+  [ -d "$app/Wrapper" ] && for plist in "$app"/Wrapper/*.app/Info.plist; do break; done
+  ver="$(plist_get CFBundleShortVersionString "$plist")"
+  [ -z "$ver" ] && ver="$(plist_get CFBundleVersion "$plist")"
+  bid="$(plist_get CFBundleIdentifier "$plist")"
   cask="$(awk -F'\t' -v n="$base" '$1==n{print $2; exit}' "$CASKMAP")"
   if   [ -f "$app/Contents/_MASReceipt/receipt" ]; then src="Mac App Store"
   elif [ -d "$app/Wrapper" ];                       then src="App Store (iPhone/iPad app)"

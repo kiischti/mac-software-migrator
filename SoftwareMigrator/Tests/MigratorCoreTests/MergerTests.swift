@@ -65,6 +65,17 @@ final class MergerTests: XCTestCase {
         XCTAssertEqual(Merger.merge([a]).count, a.items.count - 1, "only the Firefox app folds into its cask")
     }
 
+    func testRemoveItems() throws {
+        let invs = [try Fixture.inventory("sample-a"), try Fixture.inventory("sample-b")]
+        let keys: Set = ["app:acme notes", "brewCask:firefox"]
+        let all = Merger.merge(Merger.remove(keys, from: invs))
+        XCTAssertEqual(all.count, merged.count - 2, "the Firefox app must not come back when its cask is removed")
+        XCTAssertFalse(all.contains { $0.name == "Firefox" || $0.name == "Acme Notes" })
+
+        let one = Merger.merge(Merger.remove(["app:acme notes"], from: invs, machine: "Alpha"))
+        XCTAssertEqual(one.first { $0.key == "app:acme notes" }?.sightings.map(\.machine), ["Beta"])
+    }
+
     func testMakeKey() {
         XCTAssertEqual(InventoryItem.makeKey(kind: .brewCask, identifier: "FireFox", host: nil), "brewCask:firefox")
         XCTAssertEqual(InventoryItem.makeKey(kind: .editorExtension, identifier: "A.B", host: "VS Code"), "editorExtension:a.b:VS Code")
